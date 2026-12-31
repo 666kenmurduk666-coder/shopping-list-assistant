@@ -21,18 +21,20 @@ A mobile app for managing shopping lists with AI-powered recommendations using G
 - Expo CLI (`npm install -g expo-cli`)
 - Groq API key (free tier)
 
-### 2. Get Your Own Groq API Key
+### 2. Get Your Own Groq API Key (OPTIONAL)
 
-**⚠️ IMPORTANT: Each user needs their own API key!**
+**⚠️ Groq API key is OPTIONAL!** The app works without it, but AI suggestions will use fallback suggestions instead.
+
+**To enable full AI features:**
 
 1. Go to [console.groq.com](https://console.groq.com)
 2. Sign up with your email (free, no credit card needed)
 3. Click "API Keys" → "Create API Key"
 4. Copy your API key
 
-### 3. Setup Environment Variables
+### 3. Setup Environment Variables (OPTIONAL)
 
-**Create a `.env` file in the root directory:**
+**If you want AI features, create a `.env` file:**
 
 ```bash
 # Copy the example file
@@ -47,6 +49,11 @@ EXPO_PUBLIC_GROQ_API_KEY=gsk_your_actual_key_here
 ```
 
 **⚠️ NEVER commit your `.env` file to GitHub!** It's already in `.gitignore`.
+
+**Without a Groq key:**
+- ✅ Basic shopping list features work perfectly
+- ✅ Fallback suggestions for common occasions (Pancit, Spaghetti, Monggo, Party, etc.)
+- ❌ No full AI-powered suggestions
 
 ### 4. Install Dependencies
 

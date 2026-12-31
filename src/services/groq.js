@@ -1,19 +1,30 @@
 // Groq API endpoint
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+// Check if Groq API key is available
+export const isGroqAvailable = () => {
+  const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
+  return apiKey && apiKey !== 'your_groq_api_key_here' && apiKey.trim() !== '';
+};
+
 // Helper to get the Groq API key from env
 const getGroqApiKey = () => {
   const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
-  if (!apiKey) {
-    throw new Error('Groq API key not found. Please set EXPO_PUBLIC_GROQ_API_KEY');
+  if (!apiKey || apiKey === 'your_groq_api_key_here') {
+    return null;
   }
   return apiKey;
 };
 
 export const callGroqAI = async (listName, occasion, items) => {
-  try {
-    const apiKey = getGroqApiKey();
+  const apiKey = getGroqApiKey();
+  
+  // If no API key, return fallback suggestions
+  if (!apiKey) {
+    return getFallbackSuggestions(occasion);
+  }
 
+  try {
     // Build the prompt based on the list context
     const prompt = buildPrompt(listName, occasion, items);
 
@@ -53,7 +64,8 @@ export const callGroqAI = async (listName, occasion, items) => {
     return suggestions;
   } catch (error) {
     console.error('Groq AI error:', error);
-    throw error;
+    // Return fallback suggestions on error
+    return getFallbackSuggestions(occasion);
   }
 };
 
@@ -119,7 +131,11 @@ export const getFallbackSuggestions = (occasion) => {
     'party': ['Chips', 'Soda', 'Plastic cups', 'Napkins', 'Candles'],
     'birthday': ['Cake', 'Balloons', 'Candles', 'Party hats', 'Candy'],
     'sunday lunch': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
+    'family dinner': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
+    'weekend meal': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
   };
 
-  return fallbackMap[occasion?.toLowerCase()] || ['Rice', 'Chicken', 'Vegetables', 'Eggs', 'Milk'];
+  // Return occasion-specific suggestions or general ones
+  const occasionKey = occasion?.toLowerCase();
+  return fallbackMap[occasionKey] || ['Rice', 'Chicken', 'Vegetables', 'Eggs', 'Milk'];
 };

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, FlatList, TextInput, Button, ActivityIndicator,
 import { List, IconButton, Badge } from 'react-native-paper';
 import { useRoute } from '@react-navigation/native';
 import { getLists, updateList } from '../services/storage';
-import { callGroqAI } from '../services/groq';
+import { callGroqAI, isGroqAvailable } from '../services/groq';
 import { generateItemId } from '../utils/helpers';
 
 export default function ListScreen() {
@@ -79,9 +79,22 @@ export default function ListScreen() {
       const suggestions = await callGroqAI(list.name, list.occasion, items);
       setAISuggestions(suggestions);
       setAiModalVisible(true);
+      
+      // Show info if using fallback suggestions
+      if (!isGroqAvailable()) {
+        Alert.alert(
+          'Using Fallback Suggestions',
+          'AI features require a Groq API key. Showing pre-loaded suggestions instead.\n\nTo enable full AI features, add your Groq API key to the .env file.',
+          [{ text: 'OK' }]
+        );
+      }
     } catch (error) {
       console.error('Error getting AI suggestions:', error);
-      Alert.alert('Error', 'Unable to get AI suggestions. Please check your Groq API key in .env file.');
+      Alert.alert('Error', 'Unable to get AI suggestions. Using fallback suggestions instead.');
+      // Still show fallback suggestions
+      const fallbackSuggestions = await callGroqAI(list.name, list.occasion, items);
+      setAISuggestions(fallbackSuggestions);
+      setAiModalVisible(true);
     } finally {
       setAILoading(false);
     }
