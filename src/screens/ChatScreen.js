@@ -30,7 +30,15 @@ const QUICK_PROMPTS = [
 ];
 
 const WELCOME =
-  'Kumusta! Ako si **Palengke AI** 🛒🤖\n\nEto ang mga pwedeng itanong sa akin:\n• Anong ulam na pasok sa budget mo\n• Dami ng sangkap para sa mga bisita\n• Kapalit ng sangkap na wala sa palengke\n• Simpleng paraan ng pagluluto\n• Mga masustansyang ulam\n\nAno ang maitutulong ko sa iyo ngayon?';
+  'Kumusta! Ako si Palengke AI 🛒🤖\n\nEto ang mga pwedeng itanong sa akin:\n• Anong ulam na pasok sa budget mo\n• Dami ng sangkap para sa mga bisita\n• Kapalit ng sangkap na wala sa palengke\n• Simpleng paraan ng pagluluto\n• Mga masustansyang ulam\n\nAno ang maitutulong ko sa iyo ngayon?';
+
+// Tanggalin ang markdown symbols para malinis mabasa sa plain Text
+const formatChatText = (t) =>
+  String(t || '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '');
 
 export default function ChatScreen() {
   const navigation = useNavigation();
@@ -190,7 +198,7 @@ export default function ChatScreen() {
                   ]}
                   selectable
                 >
-                  {item.text}
+                  {formatChatText(item.text)}
                 </Text>
               </View>
             </View>
