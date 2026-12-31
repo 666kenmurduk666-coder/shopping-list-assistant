@@ -8,12 +8,14 @@ import {
   Modal,
   TouchableOpacity,
   ScrollView,
+  Alert,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, IconButton, FAB, Card, TextInput, ProgressBar } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { getLists, addList, deleteList } from '../services/storage';
 import { getUlamIdeas, getWeeklyMenu } from '../services/groq';
-import { getRandomUlam } from '../services/ulamIdeas';
+import { getRandomUlam, getHealthyForToday, getRandomHealthy } from '../services/ulamIdeas';
 import { LIST_TEMPLATES } from '../services/templates';
 import { generateItemId } from '../utils/helpers';
 import RecipeModal from '../components/RecipeModal';
@@ -38,11 +40,27 @@ export default function HomeScreen() {
 
   const [recipeVisible, setRecipeVisible] = useState(false);
   const [recipeDish, setRecipeDish] = useState(null);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [ulamMode, setUlamMode] = useState('carenderia');
+  const [healthyIdeas, setHealthyIdeas] = useState([]);
 
   useEffect(() => {
     loadLists();
     loadUlam();
+    loadHealthyUlam();
+    AsyncStorage.getItem('@palengke_welcome_v1').then((v) => {
+      if (!v) setShowWelcome(true);
+    });
   }, []);
+
+  const dismissWelcome = async () => {
+    setShowWelcome(false);
+    try {
+      await AsyncStorage.setItem('@palengke_welcome_v1', '1');
+    } catch (e) {
+      // ignore
+    }
+  };
 
   const loadLists = async () => {
     const savedLists = await getLists();
@@ -55,6 +73,16 @@ export default function HomeScreen() {
     const ideas = await getUlamIdeas();
     setUlamIdeas(ideas);
     setUlamLoading(false);
+  };
+
+  const loadHealthyUlam = () => {
+    const first = getHealthyForToday();
+    const rest = [];
+    while (rest.length < 4) {
+      const pick = getRandomHealthy([first, ...rest]);
+      if (!rest.includes(pick)) rest.push(pick);
+    }
+    setHealthyIdeas([first, ...rest]);
   };
 
   const loadWeeklyMenu = async () => {
@@ -70,9 +98,15 @@ export default function HomeScreen() {
   };
 
   const shuffleUlam = () => {
-    if (ulamIdeas.length === 0) return;
-    const pick = getRandomUlam(ulamIdeas);
-    setUlamIdeas([pick, ...ulamIdeas.slice(1)]);
+    if (ulamMode === 'healthy') {
+      if (healthyIdeas.length === 0) return;
+      const pick = getRandomHealthy(healthyIdeas);
+      setHealthyIdeas([pick, ...healthyIdeas.slice(1)]);
+    } else {
+      if (ulamIdeas.length === 0) return;
+      const pick = getRandomUlam(ulamIdeas);
+      setUlamIdeas([pick, ...ulamIdeas.slice(1)]);
+    }
   };
 
   const openRecipe = (dish) => {
@@ -119,9 +153,22 @@ export default function HomeScreen() {
     await loadLists();
   };
 
-  const handleDeleteList = async (listId) => {
-    await deleteList(listId);
-    await loadLists();
+  const handleDeleteList = (listId) => {
+    Alert.alert(
+      'Burahin ang listahan?',
+      'Sigurado ka? Mabubura ang listahan at lahat ng items nito.',
+      [
+        { text: 'Hindi', style: 'cancel' },
+        {
+          text: 'Burahin',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteList(listId);
+            await loadLists();
+          },
+        },
+      ]
+    );
   };
 
   const renderItem = ({ item }) => {
@@ -165,6 +212,9 @@ export default function HomeScreen() {
     );
   };
 
+  const currentIdeas = ulamMode === 'healthy' ? healthyIdeas : ulamIdeas;
+  const ideasLoading = ulamMode === 'carenderia' && ulamLoading;
+
   return (
     <View style={styles.container}>
       {/* Header */}
@@ -188,6 +238,22 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         ListHeaderComponent={
           <>
+            {showWelcome && (
+              <Card style={styles.welcomeCard}>
+                <Card.Content>
+                  <Text style={styles.welcomeTitle}>👋 Kumusta, Ka-Palengke!</Text>
+                  <Text style={styles.welcomeText}>
+                    {'1️⃣'} Pumili ng ⚡ Mabilisang Listahan o gumawa ng sarili mo{'\n'}
+                    {'2️⃣'} Buksan ang listahan at i-check ang mga nabili{'\n'}
+                    {'3️⃣'} Sa 🍽️ ulam card: may Recipe at Menu ng Linggo — isang pindot, may listahan na ng sangkap!
+                  </Text>
+                  <Button mode="contained" onPress={dismissWelcome} style={styles.welcomeButton}>
+                    Gets ko na! 🛒
+                  </Button>
+                </Card.Content>
+              </Card>
+            )}
+
             {/* Ulam card */}
             <Card style={styles.ulamCard}>
               <Card.Content>
@@ -200,14 +266,36 @@ export default function HomeScreen() {
                     accessibilityLabel="Menu ng Linggo"
                   />
                 </View>
-                {ulamLoading ? (
+
+                <View style={styles.modeToggle}>
+                  <TouchableOpacity
+                    style={[styles.modePill, ulamMode === 'carenderia' && styles.modePillActive]}
+                    onPress={() => setUlamMode('carenderia')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.modePillText, ulamMode === 'carenderia' && styles.modePillTextActive]}>
+                      🍛 Carenderia
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.modePill, ulamMode === 'healthy' && styles.modePillActiveHealthy]}
+                    onPress={() => setUlamMode('healthy')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.modePillText, ulamMode === 'healthy' && styles.modePillTextActiveHealthy]}>
+                      🥗 Healthy / Diet
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {ideasLoading ? (
                   <ActivityIndicator style={styles.ulamLoading} color={COLORS.primary} />
                 ) : (
                   <>
-                    <Text style={styles.ulamMain}>{ulamIdeas[0]}</Text>
-                    {ulamIdeas.length > 1 && (
+                    <Text style={styles.ulamMain}>{currentIdeas[0]}</Text>
+                    {currentIdeas.length > 1 && (
                       <Text style={styles.ulamSub} numberOfLines={2}>
-                        Iba pang ideas: {ulamIdeas.slice(1).join(' • ')}
+                        Iba pang ideas: {currentIdeas.slice(1).join(' • ')}
                       </Text>
                     )}
                     <View style={styles.ulamActions}>
@@ -215,7 +303,7 @@ export default function HomeScreen() {
                         mode="contained"
                         compact
                         icon="book-open-variant"
-                        onPress={() => openRecipe(ulamIdeas[0])}
+                        onPress={() => openRecipe(currentIdeas[0])}
                         style={styles.recipeButton}
                       >
                         Recipe
@@ -413,12 +501,69 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 100,
   },
+  welcomeCard: {
+    margin: 16,
+    marginBottom: 0,
+    borderRadius: 18,
+    backgroundColor: COLORS.primaryContainer,
+    elevation: 2,
+  },
+  welcomeTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: COLORS.onPrimaryContainer,
+    marginBottom: 8,
+  },
+  welcomeText: {
+    fontSize: 13.5,
+    lineHeight: 21,
+    color: COLORS.onPrimaryContainer,
+  },
+  welcomeButton: {
+    marginTop: 12,
+    borderRadius: 12,
+  },
   ulamCard: {
     margin: 16,
     marginBottom: 8,
     borderRadius: 18,
     backgroundColor: COLORS.surface,
     elevation: 3,
+  },
+  modeToggle: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+    marginTop: 2,
+  },
+  modePill: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: COLORS.outline,
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+  },
+  modePillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  modePillActiveHealthy: {
+    backgroundColor: '#2E7D32',
+    borderColor: '#2E7D32',
+  },
+  modePillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: COLORS.onSurfaceVariant,
+  },
+  modePillTextActive: {
+    color: '#FFFFFF',
+  },
+  modePillTextActiveHealthy: {
+    color: '#FFFFFF',
   },
   ulamHeader: {
     flexDirection: 'row',

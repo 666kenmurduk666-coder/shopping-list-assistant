@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { Button, IconButton, Checkbox } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
-import { findRecipe } from '../services/recipes';
+import { findRecipe, RECIPE_META } from '../services/recipes';
+import { buildRecipeFromDish } from '../services/dishDatabase';
 import { getRecipeFromAI } from '../services/groq';
 import { addList } from '../services/storage';
 import { generateListId, generateItemId } from '../utils/helpers';
@@ -33,7 +34,7 @@ export default function RecipeModal({ visible, dishName, onClose }) {
       setChecked({});
       setLoading(true);
 
-      const local = findRecipe(dishName);
+      const local = findRecipe(dishName) || buildRecipeFromDish(dishName);
       if (local) {
         if (active) {
           setRecipe(local);
@@ -106,10 +107,24 @@ export default function RecipeModal({ visible, dishName, onClose }) {
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.title} numberOfLines={2}>
-              🍳 {recipe ? recipe.name : dishName}
+              {recipe?.emoji || '🍳'} {recipe ? recipe.name : dishName}
             </Text>
             <IconButton icon="close" onPress={onClose} />
           </View>
+
+          {recipe && !loading && (recipe.meta || RECIPE_META[recipe.id]) && (
+            <View style={styles.metaRow}>
+              <View style={styles.metaChip}>
+                <Text style={styles.metaText}>⏱️ {(recipe.meta || RECIPE_META[recipe.id]).time}</Text>
+              </View>
+              <View style={styles.metaChip}>
+                <Text style={styles.metaText}>🍽️ {(recipe.meta || RECIPE_META[recipe.id]).servings} tao</Text>
+              </View>
+              <View style={styles.metaChip}>
+                <Text style={styles.metaText}>📊 {(recipe.meta || RECIPE_META[recipe.id]).level}</Text>
+              </View>
+            </View>
+          )}
 
           {loading ? (
             <View style={styles.loadingWrap}>
@@ -221,6 +236,24 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: 'bold',
     color: COLORS.onSurface,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  metaChip: {
+    backgroundColor: COLORS.primaryContainer,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  metaText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: COLORS.onPrimaryContainer,
   },
   body: {
     paddingHorizontal: 20,

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Shopping List Assistant",
+    "name": "Palengke List",
     "slug": "shopping-list-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,12 +20,8 @@
       "versionCode": 1
     },
     "web": {
-      "bundler": "metro"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "your-project-id"
-      }
+      "bundler": "metro",
+      "name": "Palengke List"
     }
   }
 }

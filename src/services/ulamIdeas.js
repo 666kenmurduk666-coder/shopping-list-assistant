@@ -1,69 +1,51 @@
-// Filipino ulam ideas + weekly menu rotation
-import { RECIPES } from './recipes';
+// Ulam ideas + weekly menu rotation — kumukuha sa malaking carenderia database
+import { DISH_DATABASE, HEALTHY_POOL } from './dishDatabase';
 
-// Mahabang listahan ng mga kilalang Filipino ulam (para sa AI at reference)
-export const FILIPINO_ULAM = [
-  'Adobong Manok',
-  'Adobong Baboy',
-  'Sinigang na Baboy',
-  'Sinigang na Bangus',
-  'Tinolang Manok',
-  'Nilagang Baka',
-  'Beef Caldereta',
-  'Kare-Kare',
-  'Pork Menudo',
-  'Chicken Afritada',
-  'Beef Mechado',
-  'Bistek Tagalog',
-  'Ginisang Monggo',
-  'Pinakbet',
-  'Tortang Talong',
-  'Picadillo na Giniling',
-  'Fried Chicken',
-  'Sweet and Sour Fish',
-  'Lumpiang Shanghai',
-  'Pancit Guisado',
-  'Bicol Express',
-  'Ginataang Kalabasa with Sitaw',
-  'Inihaw na Liempo',
-  'Escabeche',
-  'Sarciadong Isda',
-  'Sinampalukang Manok',
-  'Bulalo',
-  'Ginisang Upo with Hipon',
-  'Chicken Sopas',
-  'Arroz Caldo',
-];
+const ALL_DISH_NAMES = DISH_DATABASE.map((d) => d[0]);
 
-// Mga ulam na may buong recipe sa loob ng app (offline-ready)
-const RECIPE_DISHES = RECIPES.map((r) => r.name);
-
-// Ulam pick for today — nag-iiba araw-araw; laging may kasamang recipe
-export const getUlamForToday = () => {
+const getDayOfYear = () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 0);
-  const dayOfYear = Math.floor((now - start) / 86400000);
-  return RECIPE_DISHES[dayOfYear % RECIPE_DISHES.length];
+  return Math.floor((now - start) / 86400000);
 };
 
-// Random pick, iniiwasan ang mga nakita na
+// Ulam pick for today — nag-iiba araw-araw
+export const getUlamForToday = () => {
+  const dayOfYear = getDayOfYear();
+  return ALL_DISH_NAMES[dayOfYear % ALL_DISH_NAMES.length];
+};
+
+// Random carenderia pick, iniiwasan ang mga nakita na
 export const getRandomUlam = (exclude = []) => {
-  const pool = RECIPE_DISHES.filter((d) => !exclude.includes(d));
-  const list = pool.length > 0 ? pool : RECIPE_DISHES;
+  const pool = ALL_DISH_NAMES.filter((d) => !exclude.includes(d));
+  const list = pool.length > 0 ? pool : ALL_DISH_NAMES;
+  return list[Math.floor(Math.random() * list.length)];
+};
+
+// Healthy / pang-papayat pick for today
+export const getHealthyForToday = () => {
+  const dayOfYear = getDayOfYear();
+  return HEALTHY_POOL[dayOfYear % HEALTHY_POOL.length];
+};
+
+// Random healthy pick
+export const getRandomHealthy = (exclude = []) => {
+  const pool = HEALTHY_POOL.filter((d) => !exclude.includes(d));
+  const list = pool.length > 0 ? pool : HEALTHY_POOL;
   return list[Math.floor(Math.random() * list.length)];
 };
 
 const DAY_NAMES = ['Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado', 'Linggo'];
 
-// Buong linggong menu — 7 magkakaibang ulam na may recipe; nag-iiba kada linggo
+// Buong linggong menu — 7 magkakaibang ulam; nag-iiba kada linggo
 export const buildWeeklyMenu = () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 1);
   const weekNumber = Math.floor((now - start) / (7 * 86400000));
-  const offset = (weekNumber * 7) % RECIPE_DISHES.length;
+  const offset = (weekNumber * 7) % ALL_DISH_NAMES.length;
   const rotated = [
-    ...RECIPE_DISHES.slice(offset),
-    ...RECIPE_DISHES.slice(0, offset),
+    ...ALL_DISH_NAMES.slice(offset),
+    ...ALL_DISH_NAMES.slice(0, offset),
   ];
   return DAY_NAMES.map((day, i) => ({ day, dish: rotated[i] }));
 };

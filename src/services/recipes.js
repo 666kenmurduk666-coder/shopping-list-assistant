@@ -341,3 +341,19 @@ export const findRecipe = (dishName) => {
     }) || null
   );
 };
+
+// Karagdagang impormasyon ng bawat recipe (oras, servings, hirap)
+export const RECIPE_META = {
+  'adobong-manok': { time: '40 min', servings: '4', level: 'Madali' },
+  'adobong-baboy': { time: '1 oras 15 min', servings: '5', level: 'Madali' },
+  'sinigang-baboy': { time: '1 oras', servings: '5', level: 'Madali' },
+  'sinigang-bangus': { time: '30 min', servings: '4', level: 'Madali' },
+  'tinola-manok': { time: '45 min', servings: '4', level: 'Madali' },
+  'caldereta': { time: '1 oras 45 min', servings: '6', level: 'Katamtaman' },
+  'kare-kare': { time: '2 oras', servings: '6', level: 'Katamtaman' },
+  'menudo': { time: '50 min', servings: '5', level: 'Madali' },
+  'monggo': { time: '50 min', servings: '4', level: 'Madali' },
+  'pinakbet': { time: '25 min', servings: '4', level: 'Madali' },
+  'tortang-talong': { time: '20 min', servings: '2', level: 'Madali' },
+  'pancit-guisado': { time: '30 min', servings: '5', level: 'Madali' },
+};

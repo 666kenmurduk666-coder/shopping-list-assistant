@@ -16,7 +16,7 @@ export default function SettingsScreen() {
       {/* Header */}
       <View style={styles.header}>
         <IconButton icon="arrow-left" iconColor="#FFFFFF" onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>Settings</Text>
+        <Text style={styles.headerTitle}>Mga Setting</Text>
         <View style={{ width: 48 }} />
       </View>
 
