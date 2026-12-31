@@ -1,10 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Modal, Linking, TouchableOpacity } from 'react-native';
-import { Button, IconButton, FAB, Card, Chip, TextInput, Divider } from 'react-native-paper';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  Modal,
+  TouchableOpacity,
+  ScrollView,
+} from 'react-native';
+import { Button, IconButton, FAB, Card, TextInput, ProgressBar } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import { getLists, addList, deleteList } from '../services/storage';
-import { getUlamIdeas } from '../services/groq';
-import { getRecipeUrl, getRandomUlam } from '../services/ulamIdeas';
+import { getUlamIdeas, getWeeklyMenu } from '../services/groq';
+import { getRandomUlam } from '../services/ulamIdeas';
+import { LIST_TEMPLATES } from '../services/templates';
+import { generateItemId } from '../utils/helpers';
+import RecipeModal from '../components/RecipeModal';
 import { AppTheme } from '../theme';
 
 const COLORS = AppTheme.colors;
@@ -16,8 +28,16 @@ export default function HomeScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [newListName, setNewListName] = useState('');
   const [newListOccasion, setNewListOccasion] = useState('');
+
   const [ulamIdeas, setUlamIdeas] = useState([]);
   const [ulamLoading, setUlamLoading] = useState(true);
+
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [weeklyMenu, setWeeklyMenu] = useState([]);
+  const [menuLoading, setMenuLoading] = useState(false);
+
+  const [recipeVisible, setRecipeVisible] = useState(false);
+  const [recipeDish, setRecipeDish] = useState(null);
 
   useEffect(() => {
     loadLists();
@@ -37,6 +57,18 @@ export default function HomeScreen() {
     setUlamLoading(false);
   };
 
+  const loadWeeklyMenu = async () => {
+    setMenuLoading(true);
+    const menu = await getWeeklyMenu();
+    setWeeklyMenu(menu);
+    setMenuLoading(false);
+  };
+
+  const openWeeklyMenu = () => {
+    setMenuVisible(true);
+    if (weeklyMenu.length === 0) loadWeeklyMenu();
+  };
+
   const shuffleUlam = () => {
     if (ulamIdeas.length === 0) return;
     const pick = getRandomUlam(ulamIdeas);
@@ -44,20 +76,21 @@ export default function HomeScreen() {
   };
 
   const openRecipe = (dish) => {
-    if (!dish) return;
-    Linking.openURL(getRecipeUrl(dish));
+    setRecipeDish(dish);
+    setRecipeVisible(true);
   };
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return;
 
+    const now = new Date().toISOString();
     const newList = {
       id: Date.now().toString(),
-      name: newListName,
-      occasion: newListOccasion || null,
+      name: newListName.trim(),
+      occasion: newListOccasion.trim() || null,
       items: [],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      created_at: now,
+      updated_at: now,
     };
 
     await addList(newList);
@@ -67,110 +100,196 @@ export default function HomeScreen() {
     setModalVisible(false);
   };
 
+  const handleUseTemplate = async (tpl) => {
+    const now = new Date().toISOString();
+    const newList = {
+      id: Date.now().toString(),
+      name: tpl.name,
+      occasion: tpl.occasion,
+      items: tpl.items.map((name) => ({
+        id: generateItemId(),
+        name,
+        checked: false,
+        created_at: now,
+      })),
+      created_at: now,
+      updated_at: now,
+    };
+    await addList(newList);
+    await loadLists();
+  };
+
   const handleDeleteList = async (listId) => {
     await deleteList(listId);
     await loadLists();
   };
 
-  const renderItem = ({ item }) => (
-    <Card style={styles.listCard}>
-      <View style={styles.listRow}>
-        <TouchableOpacity
-          style={styles.listTouchable}
-          onPress={() => navigation.navigate('List', { listId: item.id })}
-          activeOpacity={0.7}
-        >
-          <View style={styles.listIcon}>
-            <Text style={styles.listIconText}>🛒</Text>
-          </View>
-          <View style={styles.listInfo}>
-            <Text style={styles.listName}>{item.name}</Text>
-            <Text style={styles.listMeta}>
-              {item.items?.length > 0
-                ? `${item.items.length} na item${item.items.length > 1 ? 's' : ''}`
-                : 'Wala pang item'}
-              {item.occasion ? `  •  ${item.occasion}` : ''}
-            </Text>
-          </View>
-        </TouchableOpacity>
-        <IconButton
-          icon="delete-outline"
-          iconColor={COLORS.error}
-          onPress={() => handleDeleteList(item.id)}
-        />
-      </View>
-    </Card>
-  );
+  const renderItem = ({ item }) => {
+    const total = item.items?.length || 0;
+    const done = item.items?.filter((i) => i.checked).length || 0;
+    const progress = total > 0 ? done / total : 0;
+
+    return (
+      <Card style={styles.listCard}>
+        <View style={styles.listRow}>
+          <TouchableOpacity
+            style={styles.listTouchable}
+            onPress={() => navigation.navigate('List', { listId: item.id })}
+            activeOpacity={0.7}
+          >
+            <View style={styles.listIcon}>
+              <Text style={styles.listIconText}>🛒</Text>
+            </View>
+            <View style={styles.listInfo}>
+              <Text style={styles.listName}>{item.name}</Text>
+              <Text style={styles.listMeta}>
+                {total > 0 ? `${done}/${total} nabili` : 'Wala pang item'}
+                {item.occasion ? `  •  ${item.occasion}` : ''}
+              </Text>
+              {total > 0 && (
+                <ProgressBar
+                  progress={progress}
+                  color={progress === 1 ? COLORS.secondary : COLORS.primary}
+                  style={styles.cardProgress}
+                />
+              )}
+            </View>
+          </TouchableOpacity>
+          <IconButton
+            icon="delete-outline"
+            iconColor={COLORS.error}
+            onPress={() => handleDeleteList(item.id)}
+          />
+        </View>
+      </Card>
+    );
+  };
 
   return (
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>🛒 Palengke List</Text>
-        <Text style={styles.headerSubtitle}>Anong bibilhin natin ngayon?</Text>
+        <View style={styles.headerTextWrap}>
+          <Text style={styles.headerTitle}>🛒 Palengke List</Text>
+          <Text style={styles.headerSubtitle}>Anong bibilhin natin ngayon?</Text>
+        </View>
+        <IconButton
+          icon="cog"
+          iconColor={COLORS.onPrimary}
+          size={26}
+          onPress={() => navigation.navigate('Settings')}
+        />
       </View>
 
-      {/* Ulam ideas for today */}
-      <Card style={styles.ulamCard}>
-        <Card.Content>
-          <View style={styles.ulamHeader}>
-            <Text style={styles.ulamTitle}>🍽️ Anong ulam ngayon?</Text>
-          </View>
-          {ulamLoading ? (
-            <ActivityIndicator style={styles.ulamLoading} color={COLORS.primary} />
-          ) : (
-            <>
-              <Text style={styles.ulamMain}>{ulamIdeas[0]}</Text>
-              {ulamIdeas.length > 1 && (
-                <Text style={styles.ulamSub}>
-                  Iba pang ideas: {ulamIdeas.slice(1).join(' • ')}
+      <FlatList
+        data={lists}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        contentContainerStyle={styles.scrollContent}
+        ListHeaderComponent={
+          <>
+            {/* Ulam card */}
+            <Card style={styles.ulamCard}>
+              <Card.Content>
+                <View style={styles.ulamHeader}>
+                  <Text style={styles.ulamTitle}>🍽️ Anong ulam ngayon?</Text>
+                  <IconButton
+                    icon="calendar-week"
+                    size={22}
+                    onPress={openWeeklyMenu}
+                    accessibilityLabel="Menu ng Linggo"
+                  />
+                </View>
+                {ulamLoading ? (
+                  <ActivityIndicator style={styles.ulamLoading} color={COLORS.primary} />
+                ) : (
+                  <>
+                    <Text style={styles.ulamMain}>{ulamIdeas[0]}</Text>
+                    {ulamIdeas.length > 1 && (
+                      <Text style={styles.ulamSub} numberOfLines={2}>
+                        Iba pang ideas: {ulamIdeas.slice(1).join(' • ')}
+                      </Text>
+                    )}
+                    <View style={styles.ulamActions}>
+                      <Button
+                        mode="contained"
+                        compact
+                        icon="book-open-variant"
+                        onPress={() => openRecipe(ulamIdeas[0])}
+                        style={styles.recipeButton}
+                      >
+                        Recipe
+                      </Button>
+                      <Button
+                        mode="outlined"
+                        compact
+                        icon="refresh"
+                        onPress={shuffleUlam}
+                        style={styles.shuffleButton}
+                      >
+                        Iba naman
+                      </Button>
+                      <Button
+                        mode="text"
+                        compact
+                        icon="calendar"
+                        onPress={openWeeklyMenu}
+                        textColor={COLORS.primary}
+                      >
+                        Linggo
+                      </Button>
+                    </View>
+                  </>
+                )}
+              </Card.Content>
+            </Card>
+
+            {/* Mabilisang templates */}
+            <Text style={styles.sectionTitle}>⚡ Mabilisang Lists</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.templatesRow}
+            >
+              {LIST_TEMPLATES.map((tpl) => (
+                <TouchableOpacity
+                  key={tpl.id}
+                  style={styles.templateCard}
+                  activeOpacity={0.8}
+                  onPress={() => handleUseTemplate(tpl)}
+                >
+                  <Text style={styles.templateEmoji}>{tpl.emoji}</Text>
+                  <Text style={styles.templateName}>{tpl.name}</Text>
+                  <Text style={styles.templateCount}>{tpl.items.length} items</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            <Text style={[styles.sectionTitle, { marginTop: 18 }]}>Mga Listahan Ko</Text>
+            {loading && <ActivityIndicator style={styles.loading} color={COLORS.primary} />}
+            {!loading && lists.length === 0 && (
+              <View style={styles.empty}>
+                <Text style={styles.emptyEmoji}>📝</Text>
+                <Text style={styles.emptyText}>Wala ka pang listahan!</Text>
+                <Text style={styles.emptySub}>
+                  Pumili sa mabilisang lists sa itaas o i-tap ang "+" sa baba
                 </Text>
-              )}
-              <View style={styles.ulamActions}>
-                <Button
-                  mode="contained"
-                  compact
-                  icon="book-open-variant"
-                  onPress={() => openRecipe(ulamIdeas[0])}
-                  style={styles.recipeButton}
-                >
-                  Recipe
-                </Button>
-                <Button
-                  mode="outlined"
-                  compact
-                  icon="refresh"
-                  onPress={shuffleUlam}
-                  style={styles.shuffleButton}
-                >
-                  Iba naman
-                </Button>
               </View>
-            </>
-          )}
-        </Card.Content>
-      </Card>
+            )}
+          </>
+        }
+        ListEmptyComponent={null}
+      />
 
-      {/* Lists */}
-      <Text style={styles.sectionTitle}>Mga Listahan Ko</Text>
-      {loading ? (
-        <ActivityIndicator style={styles.loading} color={COLORS.primary} />
-      ) : lists.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyEmoji}>📝</Text>
-          <Text style={styles.emptyText}>Wala ka pang listahan!</Text>
-          <Text style={styles.emptySub}>I-tap ang "+" sa baba para magsimula</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={lists}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.list}
-        />
-      )}
+      {/* FAB */}
+      <FAB
+        icon="plus"
+        style={styles.fab}
+        color={COLORS.onPrimary}
+        onPress={() => setModalVisible(true)}
+      />
 
-      {/* Modal for creating new list */}
+      {/* Create list modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
@@ -212,12 +331,51 @@ export default function HomeScreen() {
         </View>
       </Modal>
 
-      {/* Floating Add Button */}
-      <FAB
-        icon="plus"
-        style={styles.fab}
-        color={COLORS.onPrimary}
-        onPress={() => setModalVisible(true)}
+      {/* Weekly menu modal */}
+      <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
+        <View style={styles.modalContainer}>
+          <View style={styles.menuContent}>
+            <View style={styles.menuHeader}>
+              <Text style={styles.modalTitle}>📅 Menu ng Linggo</Text>
+              <IconButton icon="refresh" size={22} onPress={loadWeeklyMenu} />
+              <IconButton icon="close" size={22} onPress={() => setMenuVisible(false)} />
+            </View>
+            <Text style={styles.menuSubtitle}>I-tap ang araw para sa recipe at listahan ng sangkap</Text>
+
+            {menuLoading ? (
+              <ActivityIndicator style={{ marginVertical: 40 }} color={COLORS.primary} size="large" />
+            ) : (
+              <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+                {weeklyMenu.map((row) => (
+                  <TouchableOpacity
+                    key={row.day}
+                    style={styles.menuRow}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      setMenuVisible(false);
+                      openRecipe(row.dish);
+                    }}
+                  >
+                    <View style={styles.menuDayPill}>
+                      <Text style={styles.menuDay}>{row.day}</Text>
+                    </View>
+                    <Text style={styles.menuDish} numberOfLines={1}>
+                      {row.dish}
+                    </Text>
+                    <IconButton icon="chevron-right" size={20} iconColor={COLORS.primary} />
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* Recipe modal */}
+      <RecipeModal
+        visible={recipeVisible}
+        dishName={recipeDish}
+        onClose={() => setRecipeVisible(false)}
       />
     </View>
   );
@@ -230,11 +388,17 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 20,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 18,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerTextWrap: {
+    flex: 1,
+    paddingLeft: 4,
   },
   headerTitle: {
     fontSize: 26,
@@ -246,8 +410,12 @@ const styles = StyleSheet.create({
     color: COLORS.primaryContainer,
     marginTop: 2,
   },
+  scrollContent: {
+    paddingBottom: 100,
+  },
   ulamCard: {
     margin: 16,
+    marginBottom: 8,
     borderRadius: 18,
     backgroundColor: COLORS.surface,
     elevation: 3,
@@ -256,6 +424,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: -4,
   },
   ulamTitle: {
     fontSize: 15,
@@ -275,7 +444,9 @@ const styles = StyleSheet.create({
   },
   ulamActions: {
     flexDirection: 'row',
-    gap: 10,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   recipeButton: {
     backgroundColor: COLORS.secondary,
@@ -291,13 +462,37 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: COLORS.onSurface,
     marginHorizontal: 20,
-    marginBottom: 8,
+    marginBottom: 10,
   },
-  list: {
-    padding: 16,
-    paddingBottom: 100,
+  templatesRow: {
+    paddingHorizontal: 16,
+    gap: 10,
+  },
+  templateCard: {
+    width: 118,
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 12,
+    marginRight: 10,
+    elevation: 2,
+    alignItems: 'flex-start',
+  },
+  templateEmoji: {
+    fontSize: 28,
+    marginBottom: 6,
+  },
+  templateName: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: COLORS.onSurface,
+  },
+  templateCount: {
+    fontSize: 11,
+    color: COLORS.onSurfaceVariant,
+    marginTop: 2,
   },
   listCard: {
+    marginHorizontal: 16,
     marginBottom: 12,
     borderRadius: 18,
     backgroundColor: COLORS.surface,
@@ -328,6 +523,7 @@ const styles = StyleSheet.create({
   },
   listInfo: {
     flex: 1,
+    paddingRight: 6,
   },
   listName: {
     fontSize: 17,
@@ -339,12 +535,16 @@ const styles = StyleSheet.create({
     color: COLORS.onSurfaceVariant,
     marginTop: 2,
   },
+  cardProgress: {
+    height: 6,
+    borderRadius: 3,
+    marginTop: 8,
+    backgroundColor: COLORS.surfaceVariant,
+  },
   loading: {
-    marginTop: 60,
+    marginTop: 40,
   },
   empty: {
-    flex: 1,
-    justifyContent: 'center',
     alignItems: 'center',
     padding: 30,
   },
@@ -363,6 +563,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: 'center',
   },
+  fab: {
+    position: 'absolute',
+    right: 20,
+    bottom: 24,
+    backgroundColor: COLORS.primary,
+  },
   modalContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -380,8 +586,6 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 18,
     color: COLORS.onSurface,
   },
   modalInput: {
@@ -394,10 +598,52 @@ const styles = StyleSheet.create({
     gap: 8,
     marginTop: 4,
   },
-  fab: {
-    position: 'absolute',
-    right: 20,
-    bottom: 24,
-    backgroundColor: COLORS.primary,
+  menuContent: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 22,
+    width: '90%',
+    maxWidth: 440,
+    maxHeight: '82%',
+    padding: 18,
+    elevation: 8,
+  },
+  menuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  menuSubtitle: {
+    fontSize: 12.5,
+    color: COLORS.onSurfaceVariant,
+    marginBottom: 12,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.background,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  menuDayPill: {
+    backgroundColor: COLORS.primaryContainer,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 12,
+    minWidth: 86,
+    alignItems: 'center',
+  },
+  menuDay: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: COLORS.onPrimaryContainer,
+  },
+  menuDish: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.onSurface,
   },
 });

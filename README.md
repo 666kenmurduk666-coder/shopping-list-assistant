@@ -5,10 +5,12 @@ A mobile app for managing shopping lists with AI-powered recommendations using G
 ## Features
 
 - 🛒 Create and manage shopping lists (**no login needed!**)
-- ✅ Check/uncheck items
-- 🍽️ **"Anong ulam ngayon?"** — daily Filipino ulam ideas + Panlasang Pinoy recipe links
-- 🤖 AI-powered suggestions (Groq, optional — works without a key too)
-- 🎯 Occasion-based recommendations (Pancit, Spaghetti, Monggo, Party, etc.)
+- ✅ Check/uncheck items with progress bar ("3/10 nabili")
+- 🍳 **Built-in Filipino recipe library** — ingredients + cooking steps inside the app, with one-tap **"Gumawa ng Listahan ng Sangkap"**
+- 📅 **Weekly Menu (Lunes–Linggo)** — a different ulam every day, each opens its own recipe
+- ⚡ **Quick templates** — Monggo Set, Pancit Party, Spaghetti, Party Kit, Lingguhan, Gulay Set (one tap, list is ready)
+- 🍽️ **"Anong ulam ngayon?"** — daily ulam pick with shuffle
+- 🤖 **Optional Groq AI** — extra AI recipes, weekly menu variety, and missing-ingredient suggestions; the app **fully works without a key** using built-in content
 - 💾 Local storage (no cloud needed)
 - 📴 Works offline
 - 🎨 Fresh "Palengke" green theme with Tagalog labels

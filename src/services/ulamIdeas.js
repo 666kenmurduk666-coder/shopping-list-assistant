@@ -1,4 +1,7 @@
-// Filipino ulam ideas — offline list + Panlasang Pinoy recipe links
+// Filipino ulam ideas + weekly menu rotation
+import { RECIPES } from './recipes';
+
+// Mahabang listahan ng mga kilalang Filipino ulam (para sa AI at reference)
 export const FILIPINO_ULAM = [
   'Adobong Manok',
   'Adobong Baboy',
@@ -32,22 +35,35 @@ export const FILIPINO_ULAM = [
   'Arroz Caldo',
 ];
 
-// Ulam pick for today — changes every day (same ulam for the whole day)
+// Mga ulam na may buong recipe sa loob ng app (offline-ready)
+const RECIPE_DISHES = RECIPES.map((r) => r.name);
+
+// Ulam pick for today — nag-iiba araw-araw; laging may kasamang recipe
 export const getUlamForToday = () => {
   const now = new Date();
   const start = new Date(now.getFullYear(), 0, 0);
   const dayOfYear = Math.floor((now - start) / 86400000);
-  return FILIPINO_ULAM[dayOfYear % FILIPINO_ULAM.length];
+  return RECIPE_DISHES[dayOfYear % RECIPE_DISHES.length];
 };
 
-// Random pick, avoiding the ones already shown
+// Random pick, iniiwasan ang mga nakita na
 export const getRandomUlam = (exclude = []) => {
-  const pool = FILIPINO_ULAM.filter(d => !exclude.includes(d));
-  const list = pool.length > 0 ? pool : FILIPINO_ULAM;
+  const pool = RECIPE_DISHES.filter((d) => !exclude.includes(d));
+  const list = pool.length > 0 ? pool : RECIPE_DISHES;
   return list[Math.floor(Math.random() * list.length)];
 };
 
-// Panlasang Pinoy recipe search link
-export const getRecipeUrl = (dishName) => {
-  return `https://panlasangpinoy.com/?s=${encodeURIComponent(dishName)}`;
+const DAY_NAMES = ['Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado', 'Linggo'];
+
+// Buong linggong menu — 7 magkakaibang ulam na may recipe; nag-iiba kada linggo
+export const buildWeeklyMenu = () => {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const weekNumber = Math.floor((now - start) / (7 * 86400000));
+  const offset = (weekNumber * 7) % RECIPE_DISHES.length;
+  const rotated = [
+    ...RECIPE_DISHES.slice(offset),
+    ...RECIPE_DISHES.slice(0, offset),
+  ];
+  return DAY_NAMES.map((day, i) => ({ day, dish: rotated[i] }));
 };
