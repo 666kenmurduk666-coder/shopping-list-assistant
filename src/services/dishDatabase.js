@@ -231,7 +231,7 @@ export const DISH_DATABASE = [
   ['Beef Broccoli', '🥦', 'ginisa', ['Beef slices', 'Broccoli', 'Oyster sauce', 'Bawang', 'Luya', 'Cornstarch']],
 
   // --- Sabaw at nilaga ---
-  ['Nilagang Baka', '🍲', 'nilaga', ['Beef ribs o brisket', 'Repolyo', 'Pechay', 'Patatas', 'Saba', 'Sibuyas', 'Buong paminta']],
+  ['Nilagang Baka', '🍲', 'nilaga', ['Beef ribs o brisket', 'Mais (corn)', 'Repolyo', 'Pechay', 'Patatas', 'Saba', 'Sibuyas', 'Buong paminta']],
   ['Bulalo', '🦴', 'nilaga', ['Beef shank na may buto at utak', 'Mais', 'Pechay', 'Repolyo', 'Sibuyas', 'Paminta']],
   ['Pochero', '🥘', 'stew', ['Baka o baboy', 'Chorizo', 'Chickpeas', 'Saba', 'Patatas', 'Repolyo', 'Tomato sauce']],
   ['Tinolang Manok', '🍜', 'nilaga', ['Manok', 'Luya', 'Sibuyas', 'Bawang', 'Sayote o papaya', 'Dahon ng sili o malunggay', 'Patis']],
@@ -291,6 +291,12 @@ export const DISH_DATABASE = [
   ['Tocino', '🍖', 'prito', ['Tocino (cured pork)', 'Mantika (kaunti)', 'Tubig (pampalambot)', 'Sinangag at itlog']],
   ['Corned Beef Guisado', '🥫', 'ginisa', ['Corned beef (lata)', 'Sibuyas', 'Bawang', 'Patatas (optional)', 'Itlog (optional)']],
   ['Sinangag na Kanin', '🍚', 'ginisa', ['Kanin (masarap kung kanin gabi)', 'Bawang', 'Mantika', 'Asin']],
+  ['Nilagang Baka na may Mais', '🌽', 'nilaga', ['Beef ribs o brisket', 'Mais (corn on the cob)', 'Pechay', 'Repolyo', 'Patatas', 'Saba', 'Sibuyas', 'Buong paminta']],
+  ['Nilagang Baboy', '🍲', 'nilaga', ['Pork ribs o kasim', 'Pechay', 'Repolyo', 'Patatas', 'Saba', 'Sibuyas', 'Paminta']],
+  ['Nilagang Manok', '🍲', 'nilaga', ['Manok (hiniwa)', 'Pechay', 'Repolyo', 'Sayote', 'Sibuyas', 'Paminta', 'Patis']],
+  ['Nilagang Buto-buto ng Baka', '🦴', 'nilaga', ['Buto-buto ng baka (neck bones)', 'Mais', 'Pechay', 'Repolyo', 'Patatas', 'Sibuyas', 'Paminta']],
+  ['Kinamatisang Baka', '🍅', 'nilaga', ['Beef (hiniwa)', 'Kamatis (marami)', 'Sibuyas', 'Bawang', 'Pechay', 'Patis']],
+  ['Balbacua', '🍲', 'nilaga', ['Pata, buntot, o balat ng baka', 'Mais', 'Pechay', 'Sibuyas', 'Bawang', 'Paminta', 'Patis']],
 ];
 
 // ============================================================================
