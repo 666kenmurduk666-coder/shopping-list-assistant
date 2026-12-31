@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TextInput, Button, Alert } from 'react-native';
-import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import { addList } from '../services/storage';
 import { generateListId, generateItemId } from '../utils/helpers';

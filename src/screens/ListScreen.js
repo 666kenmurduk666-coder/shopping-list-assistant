@@ -73,7 +73,7 @@ export default function ListScreen() {
     if (aiLoading) return;
 
     setAILoading(true);
-    setAiSuggestions([]);
+    setAISuggestions([]);
 
     try {
       const suggestions = await callGroqAI(list.name, list.occasion, items);

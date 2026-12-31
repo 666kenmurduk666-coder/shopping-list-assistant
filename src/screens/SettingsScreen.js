@@ -1,19 +1,10 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Button, Alert } from 'react-native';
 import { List, IconButton, Switch as PaperSwitch } from 'react-native-paper';
-import { useAuth } from '../context/AuthContext';
-import { useNavigation } from '@react-navigation/native';
 
 export default function SettingsScreen() {
-  const { user, logout } = useAuth();
-  const navigation = useNavigation();
   const [notifications, setNotifications] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
-
-  const handleLogout = async () => {
-    await logout();
-    navigation.navigate('Login');
-  };
 
   return (
     <View style={styles.container}>
@@ -47,21 +38,10 @@ export default function SettingsScreen() {
           />
           <List.Item
             title="About"
-            description="Version 1.0.0 | Local Storage Mode"
+            description="Version 1.0.0 | Local Storage Mode (no login needed)"
             right={() => (
               <IconButton icon="info" size={24} color="gray" />
             )}
-          />
-        </List.Section>
-
-        <List.Section>
-          <List.Item
-            title="Logout"
-            description="Clear all data and sign out"
-            right={() => (
-              <IconButton icon="logout" size={24} color="red" />
-            )}
-            onPress={handleLogout}
           />
         </List.Section>
       </View>

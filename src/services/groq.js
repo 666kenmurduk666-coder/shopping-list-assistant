@@ -1,6 +1,8 @@
 // Groq API endpoint
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+import { getUlamForToday, getRandomUlam } from './ulamIdeas';
+
 // Check if Groq API key is available
 export const isGroqAvailable = () => {
   const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
@@ -138,4 +140,56 @@ export const getFallbackSuggestions = (occasion) => {
   // Return occasion-specific suggestions or general ones
   const occasionKey = occasion?.toLowerCase();
   return fallbackMap[occasionKey] || ['Rice', 'Chicken', 'Vegetables', 'Eggs', 'Milk'];
+};
+
+// Ulam ideas for today — Groq AI if a key is available, otherwise the local Filipino ulam list
+export const getUlamIdeas = async () => {
+  const apiKey = getGroqApiKey();
+
+  if (apiKey) {
+    try {
+      const response = await fetch(GROQ_API_URL, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'llama3-8b-8192',
+          messages: [
+            {
+              role: 'system',
+              content: 'You are a Filipino home-cooking assistant. Suggest practical ulam (main dishes) that can be cooked with common palengke ingredients.',
+            },
+            {
+              role: 'user',
+              content: 'Suggest 5 Filipino ulam for today (lunch or dinner). Home-cook friendly and budget-friendly. Reply ONLY with the 5 dish names separated by commas. No numbers, no extra text.',
+            },
+          ],
+          max_tokens: 100,
+          temperature: 0.8,
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const content = data.choices[0]?.message?.content;
+        const ideas = content
+          .split(/[,\n]/)
+          .map(s => s.trim().replace(/^\d+[.)]\s*/, ''))
+          .filter(s => s.length > 0 && s.length < 60)
+          .slice(0, 5);
+        if (ideas.length > 0) return ideas;
+      }
+    } catch (e) {
+      console.error('Groq ulam ideas error:', e);
+    }
+  }
+
+  // Offline fallback: today's pick + random extras
+  const ideas = [getUlamForToday()];
+  while (ideas.length < 5) {
+    ideas.push(getRandomUlam(ideas));
+  }
+  return ideas;
 };

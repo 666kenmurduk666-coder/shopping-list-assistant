@@ -4,22 +4,22 @@ A mobile app for managing shopping lists with AI-powered recommendations using G
 
 ## Features
 
-- 📝 Create and manage shopping lists
+- 🛒 Create and manage shopping lists (**no login needed!**)
 - ✅ Check/uncheck items
-- 🤖 AI-powered suggestions (Groq)
+- 🍽️ **"Anong ulam ngayon?"** — daily Filipino ulam ideas + Panlasang Pinoy recipe links
+- 🤖 AI-powered suggestions (Groq, optional — works without a key too)
 - 🎯 Occasion-based recommendations (Pancit, Spaghetti, Monggo, Party, etc.)
 - 💾 Local storage (no cloud needed)
 - 📴 Works offline
-- 🎨 Beautiful UI with React Native Paper
+- 🎨 Fresh "Palengke" green theme with Tagalog labels
 
 ## Setup Instructions
 
 ### 1. Prerequisites
 
-- Node.js 18+
+- **Node.js 20 LTS** recommended (very new versions like Node 26 have a known issue with older Expo on Windows — the included `postinstall` script patches this automatically)
 - npm or yarn
-- Expo CLI (`npm install -g expo-cli`)
-- Groq API key (free tier)
+- Groq API key (free tier, **optional**)
 
 ### 2. Get Your Own Groq API Key (OPTIONAL)
 
