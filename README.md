@@ -21,23 +21,32 @@ A mobile app for managing shopping lists with AI-powered recommendations using G
 - Expo CLI (`npm install -g expo-cli`)
 - Groq API key (free tier)
 
-### 2. Get Groq API Key
+### 2. Get Your Own Groq API Key
+
+**⚠️ IMPORTANT: Each user needs their own API key!**
 
 1. Go to [console.groq.com](https://console.groq.com)
-2. Sign up with your email
+2. Sign up with your email (free, no credit card needed)
 3. Click "API Keys" → "Create API Key"
 4. Copy your API key
 
 ### 3. Setup Environment Variables
 
-Create a `.env` file in the root directory:
+**Create a `.env` file in the root directory:**
+
+```bash
+# Copy the example file
+cp .env.example .env
+```
+
+**Then edit `.env` and add YOUR API key:**
 
 ```env
 # Groq API Configuration
-EXPO_PUBLIC_GROQ_API_KEY=your_groq_api_key_here
+EXPO_PUBLIC_GROQ_API_KEY=gsk_your_actual_key_here
 ```
 
-Replace `your_groq_api_key_here` with your actual Groq API key.
+**⚠️ NEVER commit your `.env` file to GitHub!** It's already in `.gitignore`.
 
 ### 4. Install Dependencies
 
@@ -102,6 +111,35 @@ The app uses Groq's Llama3 model to suggest missing ingredients based on:
 - Check phone storage space
 - Try clearing app data and restarting
 
+## For Developers
+
+### Project Structure
+```
+shopping-list-app/
+├── App.js                 # Main app component
+├── src/
+│   ├── screens/          # All app screens
+│   ├── services/         # Groq AI & storage services
+│   ├── navigation/       # App navigation
+│   ├── context/          # Auth context
+│   └── utils/            # Helper functions
+├── assets/               # Images, icons
+├── .env.example          # Example environment variables
+└── package.json          # Dependencies
+```
+
+### Adding New Features
+1. Create new screen in `src/screens/`
+2. Add navigation in `src/navigation/`
+3. Update `App.js` to include new screen
+
 ## License
 
 MIT
+
+## Contributing
+
+Feel free to fork, modify, and distribute! Just remember:
+- **Always use your own API keys**
+- **Never commit `.env` files**
+- **Test on real devices before deploying**
