@@ -1,0 +1,107 @@
+# 🛒 Shopping List Assistant
+
+A mobile app for managing shopping lists with AI-powered recommendations using Groq.
+
+## Features
+
+- 📝 Create and manage shopping lists
+- ✅ Check/uncheck items
+- 🤖 AI-powered suggestions (Groq)
+- 🎯 Occasion-based recommendations (Pancit, Spaghetti, Monggo, Party, etc.)
+- 💾 Local storage (no cloud needed)
+- 📴 Works offline
+- 🎨 Beautiful UI with React Native Paper
+
+## Setup Instructions
+
+### 1. Prerequisites
+
+- Node.js 18+
+- npm or yarn
+- Expo CLI (`npm install -g expo-cli`)
+- Groq API key (free tier)
+
+### 2. Get Groq API Key
+
+1. Go to [console.groq.com](https://console.groq.com)
+2. Sign up with your email
+3. Click "API Keys" → "Create API Key"
+4. Copy your API key
+
+### 3. Setup Environment Variables
+
+Create a `.env` file in the root directory:
+
+```env
+# Groq API Configuration
+EXPO_PUBLIC_GROQ_API_KEY=your_groq_api_key_here
+```
+
+Replace `your_groq_api_key_here` with your actual Groq API key.
+
+### 4. Install Dependencies
+
+```bash
+npm install
+```
+
+### 5. Run Development Server
+
+```bash
+npm start
+```
+
+### 6. Test on Your Phone
+
+1. Install **Expo Go** app (iOS/Android)
+2. Scan QR code from terminal
+3. App loads automatically!
+
+## How It Works
+
+### Local Storage
+- All data is stored locally on your phone using AsyncStorage
+- No cloud sync, no accounts needed
+- Data persists even if you close the app
+
+### AI Integration
+The app uses Groq's Llama3 model to suggest missing ingredients based on:
+- List name (e.g., "Weekly Grocery")
+- Occasion (e.g., "Pancit", "Party", "Sunday Lunch")
+- Current items in the list
+
+### Occasion-Based Suggestions
+- **Pancit**: Noodles, Chicken, Shrimp, Vegetables, Soy sauce
+- **Spaghetti**: Pasta, Tomato sauce, Ground beef, Garlic, Cheese
+- **Monggo**: Mung beans, Pork, Spinach, Garlic, Fish sauce
+- **Party**: Chips, Soda, Cups, Napkins, Candles
+- **Birthday**: Cake, Balloons, Candles, Party hats
+
+## Architecture
+
+- **Frontend**: React Native + Expo + React Native Paper
+- **State Management**: React Context (Auth)
+- **Storage**: AsyncStorage (local phone storage)
+- **AI**: Groq API (Llama3-8b-8192)
+- **Navigation**: React Navigation (Native Stack)
+
+## Troubleshooting
+
+### "Groq API key not found"
+- Make sure `.env` file exists in the root directory
+- Check that `EXPO_PUBLIC_GROQ_API_KEY` is set correctly
+- Restart the Expo dev server after changing `.env`
+
+### "AI suggestions not working"
+- Check your internet connection
+- Verify your Groq API key is valid
+- Check Groq console for API usage limits
+
+### Data not saving
+- Make sure AsyncStorage is installed
+- Check phone storage space
+- Try clearing app data and restarting
+
+## License
+
+MIT
