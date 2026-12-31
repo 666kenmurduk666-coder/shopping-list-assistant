@@ -37,7 +37,7 @@ export const callGroqAI = async (listName, occasion, items) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama3-8b-8192', // Free tier model from Groq
+        model: 'llama-3.1-8b-instant', // Free tier model from Groq
         messages: [
           {
             role: 'system',
@@ -258,7 +258,7 @@ export const getRecipeFromAI = async (dishName) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama3-8b-8192',
+        model: 'llama-3.1-8b-instant',
         messages: [
           {
             role: 'system',
