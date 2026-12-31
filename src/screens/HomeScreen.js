@@ -224,6 +224,12 @@ export default function HomeScreen() {
           <Text style={styles.headerSubtitle}>Anong bibilhin natin ngayon?</Text>
         </View>
         <IconButton
+          icon="robot"
+          iconColor={COLORS.onPrimary}
+          size={26}
+          onPress={() => navigation.navigate('Chat')}
+        />
+        <IconButton
           icon="cog"
           iconColor={COLORS.onPrimary}
           size={26}
@@ -331,6 +337,24 @@ export default function HomeScreen() {
                 )}
               </Card.Content>
             </Card>
+
+            {/* AI Palengke Assistant banner */}
+            <TouchableOpacity
+              style={styles.aiBanner}
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('Chat')}
+            >
+              <View style={styles.aiBannerIcon}>
+                <Text style={{ fontSize: 26 }}>🤖</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.aiBannerTitle}>Tanungin si Palengke AI</Text>
+                <Text style={styles.aiBannerSub}>
+                  Budget meal? Kapalit ng sangkap? Dami ng iluluto? Itanong mo!
+                </Text>
+              </View>
+              <IconButton icon="chevron-right" iconColor="#FFFFFF" size={24} />
+            </TouchableOpacity>
 
             {/* Mabilisang templates */}
             <Text style={styles.sectionTitle}>⚡ Mabilisang Lists</Text>
@@ -601,6 +625,39 @@ const styles = StyleSheet.create({
   },
   ulamLoading: {
     marginVertical: 12,
+  },
+  aiBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 14,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 4,
+    borderRadius: 18,
+    backgroundColor: '#5E35B1',
+    elevation: 4,
+  },
+  aiBannerIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  aiBannerTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#FFFFFF',
+  },
+  aiBannerSub: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.85)',
+    marginTop: 2,
+    lineHeight: 17,
   },
   sectionTitle: {
     fontSize: 16,

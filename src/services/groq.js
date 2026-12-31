@@ -2,21 +2,15 @@
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 import { getUlamForToday, getRandomUlam, buildWeeklyMenu } from './ulamIdeas';
+import { getApiKey } from './apiKey';
 
-// Check if Groq API key is available
+// Check if a Groq API key is available (stored in app or .env)
 export const isGroqAvailable = () => {
-  const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
-  return apiKey && apiKey !== 'your_groq_api_key_here' && apiKey.trim() !== '';
+  return !!getApiKey();
 };
 
-// Helper to get the Groq API key from env
-const getGroqApiKey = () => {
-  const apiKey = process.env.EXPO_PUBLIC_GROQ_API_KEY;
-  if (!apiKey || apiKey === 'your_groq_api_key_here') {
-    return null;
-  }
-  return apiKey;
-};
+// Kunin ang Groq API key (naka-save sa device o mula sa .env)
+const getGroqApiKey = () => getApiKey();
 
 export const callGroqAI = async (listName, occasion, items) => {
   const apiKey = getGroqApiKey();
@@ -296,5 +290,67 @@ export const getRecipeFromAI = async (dishName) => {
   } catch (e) {
     console.error('Groq recipe error:', e);
     return null;
+  }
+};
+
+// ============================================================================
+// AI PALENGKE ASSISTANT — conversational chat (Tagalog/Taglish)
+// ============================================================================
+export const chatWithPalengkeAI = async (history, contextText = '') => {
+  const apiKey = getGroqApiKey();
+  if (!apiKey) return { ok: false, error: 'no-key' };
+
+  const systemPrompt = `Ikaw si "Palengke AI", isang magiliw, matalino, at praktikal na kasama sa pamamalengke at pagluluto ng mga Pilipino.
+
+Mga tuntunin:
+- Sumagot sa Tagalog o Taglish (natural na Filipino), maikli at malinaw — karaniwang 3-8 pangungusap o maikling listahan.
+- Ang mga sangkap na binabanggit mo ay dapat madalas mabili sa karaniwang palengke o grocery sa Pilipinas.
+- Kapag may budget o dami ng tao, magbigay ng konkretong dami (kilo, gramo, piraso, tasa) at rough na halaga sa Piso (₱) kung makatutulong.
+- Kapag nagtatanong ng recipe, magbigay ng simpleng hakbang na madaling sundan.
+- Magbigay ng pamalit (substitution) kapag may sangkap na mahirap hanapin.
+- Iwasan ang mahahabang essay; maging direkta at kapaki-pakinabang.
+- Huwag magpanggap na ibang AI — ikaw si Palengke AI, ginawa para sa Palengke List app.
+${contextText ? `\nMGA KASALUKUYANG LISTAHAN NG GUMAGAMIT (gamitin kung relevant):\n${contextText}` : ''}`;
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...history.map((m) => ({
+      role: m.role === 'user' ? 'user' : 'assistant',
+      content: m.text,
+    })),
+  ];
+
+  try {
+    const response = await fetch(GROQ_API_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: 'llama-3.1-8b-instant',
+        messages,
+        max_tokens: 700,
+        temperature: 0.7,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      return {
+        ok: false,
+        error: errorData.error?.message || `Hindi makakonekta sa Groq (HTTP ${response.status})`,
+      };
+    }
+
+    const data = await response.json();
+    const text = data.choices?.[0]?.message?.content?.trim();
+    return {
+      ok: true,
+      text: text || 'Pasensya, wala akong nabuong sagot. Subukan mo ulit sa ibang paraan.',
+    };
+  } catch (error) {
+    console.error('Palengke AI chat error:', error);
+    return { ok: false, error: error.message || 'Network error' };
   }
 };
