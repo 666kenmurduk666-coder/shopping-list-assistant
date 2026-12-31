@@ -1,72 +1,170 @@
 // Groq API endpoint
 const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODELS_URL = 'https://api.groq.com/openai/v1/models';
 
 import { getUlamForToday, getRandomUlam, buildWeeklyMenu } from './ulamIdeas';
 import { getApiKey } from './apiKey';
 
 // Check if a Groq API key is available (stored in app or .env)
-export const isGroqAvailable = () => {
-  return !!getApiKey();
-};
+export const isGroqAvailable = () => !!getApiKey();
 
 // Kunin ang Groq API key (naka-save sa device o mula sa .env)
 const getGroqApiKey = () => getApiKey();
 
+// ============================================================================
+// MODEL AUTO-DISCOVERY
+// Nagbabago ang mga model name sa Groq — kaya kinukuha natin ang listahan ng
+// available models mula sa Groq account ng user, at may fallback list.
+// ============================================================================
+let cachedWorkingModel = null;
+
+const MODEL_PREFERENCE = [
+  /llama-3\.3-70b-versatile/i,
+  /llama-3\.1-8b-instant/i,
+  /llama-3\.1-70b-versatile/i,
+  /gpt-oss-20b/i,
+  /gpt-oss-120b/i,
+  /llama-4-scout/i,
+  /qwen3-32b/i,
+  /kimi-k2/i,
+  /llama-3\.2-3b/i,
+  /gemma2-9b-it/i,
+  /llama-3\.3-70b/i,
+];
+
+const FALLBACK_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'openai/gpt-oss-20b',
+  'meta-llama/llama-4-scout-17b-16e-instruct',
+  'qwen/qwen3-32b',
+  'moonshotai/kimi-k2-instruct',
+  'gemma2-9b-it',
+];
+
+const isModelError = (msg) =>
+  /model|does not exist|do not have access|decommission|deprecated|not found|no longer/i.test(
+    String(msg || '')
+  );
+
+async function fetchModels(apiKey) {
+  try {
+    const res = await fetch(GROQ_MODELS_URL, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.data || []).map((m) => m.id).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+function pickPreferred(ids) {
+  for (const re of MODEL_PREFERENCE) {
+    const found = ids.find((id) => re.test(id));
+    if (found) return found;
+  }
+  return (
+    ids.find((id) => !/whisper|tts|guard|prompt|embedding|audio|speech|orca/i.test(id)) || null
+  );
+}
+
+async function candidateModels(apiKey) {
+  const ids = await fetchModels(apiKey);
+  const ordered = [];
+  const preferred = pickPreferred(ids);
+  if (preferred) ordered.push(preferred);
+  for (const m of FALLBACK_MODELS) if (!ordered.includes(m)) ordered.push(m);
+  for (const id of ids) {
+    if (/llama|gpt-oss|qwen|kimi|gemma/i.test(id) && !ordered.includes(id)) ordered.push(id);
+  }
+  return ordered.slice(0, 8);
+}
+
+async function rawChat(apiKey, model, body) {
+  const res = await fetch(GROQ_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ ...body, model }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const error = new Error(err.error?.message || `Groq HTTP ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
+  return res.json();
+}
+
+// Shared chat call: cached model first, then auto-discovery with model fallback.
+async function groqChat(apiKey, body) {
+  if (cachedWorkingModel) {
+    try {
+      return await rawChat(apiKey, cachedWorkingModel, body);
+    } catch (e) {
+      if (!isModelError(e.message)) throw e;
+      cachedWorkingModel = null;
+    }
+  }
+
+  const models = await candidateModels(apiKey);
+  let lastError = null;
+
+  for (const model of models) {
+    try {
+      const json = await rawChat(apiKey, model, body);
+      cachedWorkingModel = model;
+      return json;
+    } catch (e) {
+      lastError = e;
+      if (!isModelError(e.message)) throw e; // auth/network error — huwag nang mag-try ng ibang model
+    }
+  }
+  throw lastError || new Error('Walang gumaganang Groq model');
+}
+
+// ============================================================================
+// SHOPPING LIST SUGGESTIONS
+// ============================================================================
 export const callGroqAI = async (listName, occasion, items) => {
   const apiKey = getGroqApiKey();
-  
+
   // If no API key, return fallback suggestions
   if (!apiKey) {
     return getFallbackSuggestions(occasion);
   }
 
   try {
-    // Build the prompt based on the list context
     const prompt = buildPrompt(listName, occasion, items);
 
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'llama-3.1-8b-instant', // Free tier model from Groq
-        messages: [
-          {
-            role: 'system',
-            content: 'You are a helpful shopping assistant. You suggest missing ingredients or items based on the user\'s shopping list and occasion. Be concise and practical.',
-          },
-          {
-            role: 'user',
-            content: prompt,
-          },
-        ],
-        max_tokens: 200,
-        temperature: 0.7,
-      }),
+    const data = await groqChat(apiKey, {
+      messages: [
+        {
+          role: 'system',
+          content:
+            "You are a helpful shopping assistant. You suggest missing ingredients or items based on the user's shopping list and occasion. Be concise and practical.",
+        },
+        { role: 'user', content: prompt },
+      ],
+      max_tokens: 200,
+      temperature: 0.7,
     });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error?.message || 'API request failed');
-    }
-
-    const data = await response.json();
     const content = data.choices[0]?.message?.content;
-
-    // Parse the response to extract suggestions
-    const suggestions = parseSuggestions(content);
-    return suggestions;
+    return parseSuggestions(content);
   } catch (error) {
     console.error('Groq AI error:', error);
-    // Return fallback suggestions on error
     return getFallbackSuggestions(occasion);
   }
 };
 
 const buildPrompt = (listName, occasion, items) => {
-  const itemNames = items.map(item => item.name).join(', ');
+  const itemNames = items.map((item) => item.name).join(', ');
 
   let prompt = `I have a shopping list for "${listName}"`;
   if (occasion) {
@@ -103,78 +201,67 @@ const buildPrompt = (listName, occasion, items) => {
   }
 
   prompt += ` Please provide a comma-separated list of 3-5 suggestions.`;
-
   return prompt;
 };
 
 const parseSuggestions = (content) => {
-  // Split by commas and clean up
-  const suggestions = content
+  if (!content) return [];
+  return content
     .split(',')
-    .map(s => s.trim())
-    .filter(s => s.length > 0)
-    .slice(0, 5); // Limit to 5 suggestions
-
-  return suggestions;
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .slice(0, 5);
 };
 
 // Fallback suggestions for when AI is not available
 export const getFallbackSuggestions = (occasion) => {
   const fallbackMap = {
-    'pancit': ['Noodles', 'Chicken', 'Shrimp', 'Vegetables', 'Soy sauce', 'Garlic', 'Onion'],
-    'spaghetti': ['Spaghetti pasta', 'Tomato sauce', 'Ground beef', 'Garlic', 'Onion', 'Cheese'],
-    'monggo': ['Mung beans', 'Pork', 'Spinach', 'Garlic', 'Onion', 'Tomato', 'Fish sauce'],
-    'party': ['Chips', 'Soda', 'Plastic cups', 'Napkins', 'Candles'],
-    'birthday': ['Cake', 'Balloons', 'Candles', 'Party hats', 'Candy'],
+    pancit: ['Noodles', 'Chicken', 'Shrimp', 'Vegetables', 'Soy sauce', 'Garlic', 'Onion'],
+    spaghetti: ['Spaghetti pasta', 'Tomato sauce', 'Ground beef', 'Garlic', 'Onion', 'Cheese'],
+    monggo: ['Mung beans', 'Pork', 'Spinach', 'Garlic', 'Onion', 'Tomato', 'Fish sauce'],
+    party: ['Chips', 'Soda', 'Plastic cups', 'Napkins', 'Candles'],
+    birthday: ['Cake', 'Balloons', 'Candles', 'Party hats', 'Candy'],
     'sunday lunch': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
     'family dinner': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
     'weekend meal': ['Rice', 'Chicken', 'Vegetables', 'Soup', 'Fruit'],
   };
 
-  // Return occasion-specific suggestions or general ones
   const occasionKey = occasion?.toLowerCase();
   return fallbackMap[occasionKey] || ['Rice', 'Chicken', 'Vegetables', 'Eggs', 'Milk'];
 };
 
-// Ulam ideas for today — Groq AI if a key is available, otherwise the local Filipino ulam list
+// ============================================================================
+// ULAM IDEAS
+// ============================================================================
 export const getUlamIdeas = async () => {
   const apiKey = getGroqApiKey();
 
   if (apiKey) {
     try {
-      const response = await fetch(GROQ_API_URL, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: [
-            {
-              role: 'system',
-              content: 'You are a Filipino home-cooking assistant. Suggest practical ulam (main dishes) that can be cooked with common palengke ingredients.',
-            },
-            {
-              role: 'user',
-              content: 'Suggest 5 Filipino ulam for today (lunch or dinner). Home-cook friendly and budget-friendly. Reply ONLY with the 5 dish names separated by commas. No numbers, no extra text.',
-            },
-          ],
-          max_tokens: 100,
-          temperature: 0.8,
-        }),
+      const data = await groqChat(apiKey, {
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a Filipino home-cooking assistant. Suggest practical ulam (main dishes) that can be cooked with common palengke ingredients.',
+          },
+          {
+            role: 'user',
+            content:
+              'Suggest 5 Filipino ulam for today (lunch or dinner). Home-cook friendly and budget-friendly. Reply ONLY with the 5 dish names separated by commas. No numbers, no extra text.',
+          },
+        ],
+        max_tokens: 100,
+        temperature: 0.8,
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const content = data.choices[0]?.message?.content;
-        const ideas = content
-          .split(/[,\n]/)
-          .map(s => s.trim().replace(/^\d+[.)]\s*/, ''))
-          .filter(s => s.length > 0 && s.length < 60)
-          .slice(0, 5);
-        if (ideas.length > 0) return ideas;
-      }
+      const content = data.choices[0]?.message?.content;
+      const ideas = (content || '')
+        .split(/[,\n]/)
+        .map((s) => s.trim().replace(/^\d+[.)]\s*/, ''))
+        .filter((s) => s.length > 0 && s.length < 60)
+        .slice(0, 5);
+      if (ideas.length > 0) return ideas;
     } catch (e) {
       console.error('Groq ulam ideas error:', e);
     }
@@ -188,49 +275,40 @@ export const getUlamIdeas = async () => {
   return ideas;
 };
 
-// Buong linggong menu (Lunes–Linggo) — AI kung may key, kung wala ay rotation ng mga recipe
+// ============================================================================
+// WEEKLY MENU
+// ============================================================================
 export const getWeeklyMenu = async () => {
   const apiKey = getGroqApiKey();
 
   if (apiKey) {
     try {
-      const response = await fetch(GROQ_API_URL, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are a Filipino home-cooking meal planner. Budget-friendly ulam using common palengke ingredients.',
-            },
-            {
-              role: 'user',
-              content:
-                'Create a weekly ulam menu for a Filipino family, Lunes to Linggo (7 days), one main dish per day. Vary the protein (manok, baboy, baka, isda, gulay). Reply ONLY in this exact format, one line per day:\nLunes: <dish>\nMartes: <dish>\nMiyerkules: <dish>\nHuwebes: <dish>\nBiyernes: <dish>\nSabado: <dish>\nLinggo: <dish>',
-            },
-          ],
-          max_tokens: 220,
-          temperature: 0.9,
-        }),
+      const data = await groqChat(apiKey, {
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a Filipino home-cooking meal planner. Budget-friendly ulam using common palengke ingredients.',
+          },
+          {
+            role: 'user',
+            content:
+              'Create a weekly ulam menu for a Filipino family, Lunes to Linggo (7 days), one main dish per day. Vary the protein (manok, baboy, baka, isda, gulay). Reply ONLY in this exact format, one line per day:\nLunes: <dish>\nMartes: <dish>\nMiyerkules: <dish>\nHuwebes: <dish>\nBiyernes: <dish>\nSabado: <dish>\nLinggo: <dish>',
+          },
+        ],
+        max_tokens: 220,
+        temperature: 0.9,
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        const content = data.choices[0]?.message?.content || '';
-        const days = ['Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado', 'Linggo'];
-        const menu = days.map((day) => {
-          const m = content.match(new RegExp(day + '\\s*[:\\-]\\s*([^\\n]+)', 'i'));
-          return { day, dish: m ? m[1].trim().replace(/[*_#]/g, '') : null };
-        });
-        if (menu.every((x) => x.dish)) return menu;
-        const fallback = buildWeeklyMenu();
-        return menu.map((x, i) => (x.dish ? x : fallback[i]));
-      }
+      const content = data.choices[0]?.message?.content || '';
+      const days = ['Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado', 'Linggo'];
+      const menu = days.map((day) => {
+        const m = content.match(new RegExp(day + '\\s*[:\\-]\\s*([^\\n]+)', 'i'));
+        return { day, dish: m ? m[1].trim().replace(/[*_#]/g, '') : null };
+      });
+      if (menu.every((x) => x.dish)) return menu;
+      const fallback = buildWeeklyMenu();
+      return menu.map((x, i) => (x.dish ? x : fallback[i]));
     } catch (e) {
       console.error('Groq weekly menu error:', e);
     }
@@ -239,39 +317,30 @@ export const getWeeklyMenu = async () => {
   return buildWeeklyMenu();
 };
 
-// AI-generated recipe para sa kahit anong ulam (kapag wala sa built-in library)
+// ============================================================================
+// AI RECIPE (para sa ulam na wala sa built-in library)
+// ============================================================================
 export const getRecipeFromAI = async (dishName) => {
   const apiKey = getGroqApiKey();
   if (!apiKey) return null;
 
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You are a Filipino recipe assistant. Return ONLY valid JSON, no markdown, no explanation.',
-          },
-          {
-            role: 'user',
-            content: `Give a simple home-style Filipino recipe for "${dishName}". Use common palengke ingredients. Return exactly this JSON shape: {"ingredients":["..."],"steps":["..."],"tip":"..."} with 6-10 ingredients and 4-7 short steps.`,
-          },
-        ],
-        max_tokens: 600,
-        temperature: 0.6,
-      }),
+    const data = await groqChat(apiKey, {
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a Filipino recipe assistant. Return ONLY valid JSON, no markdown, no explanation.',
+        },
+        {
+          role: 'user',
+          content: `Give a simple home-style Filipino recipe for "${dishName}". Use common palengke ingredients. Return exactly this JSON shape: {"ingredients":["..."],"steps":["..."],"tip":"..."} with 6-10 ingredients and 4-7 short steps.`,
+        },
+      ],
+      max_tokens: 600,
+      temperature: 0.6,
     });
 
-    if (!response.ok) return null;
-
-    const data = await response.json();
     const text = data.choices[0]?.message?.content || '';
     const start = text.indexOf('{');
     const end = text.lastIndexOf('}');
@@ -321,29 +390,12 @@ ${contextText ? `\nMGA KASALUKUYANG LISTAHAN NG GUMAGAMIT (gamitin kung relevant
   ];
 
   try {
-    const response = await fetch(GROQ_API_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
-        messages,
-        max_tokens: 700,
-        temperature: 0.7,
-      }),
+    const data = await groqChat(apiKey, {
+      messages,
+      max_tokens: 700,
+      temperature: 0.7,
     });
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      return {
-        ok: false,
-        error: errorData.error?.message || `Hindi makakonekta sa Groq (HTTP ${response.status})`,
-      };
-    }
-
-    const data = await response.json();
     const text = data.choices?.[0]?.message?.content?.trim();
     return {
       ok: true,

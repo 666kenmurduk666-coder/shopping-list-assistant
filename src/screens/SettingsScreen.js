@@ -90,6 +90,32 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
+        {/* APK DOWNLOAD CARD */}
+        <Card style={styles.card}>
+          <Card.Content>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ fontSize: 34, marginRight: 12 }}>📱</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: COLORS.onSurface }}>
+                  Palengke List para sa Android
+                </Text>
+                <Text style={{ fontSize: 12.5, color: COLORS.onSurfaceVariant, marginTop: 2, lineHeight: 18 }}>
+                  I-download ang APK (1.6 MB). Awtomatikong updated sa latest na website.
+                </Text>
+              </View>
+            </View>
+            <Button
+              mode="contained"
+              icon="download"
+              onPress={() => Linking.openURL('https://cybee-hub.pages.dev/palengke-list.apk').catch(() => {})}
+              style={{ marginTop: 12, borderRadius: 12 }}
+              contentStyle={{ paddingVertical: 5 }}
+            >
+              I-download ang APK
+            </Button>
+          </Card.Content>
+        </Card>
+
         {/* GROQ KEY CARD */}
         <Card style={styles.card}>
           <Card.Content>

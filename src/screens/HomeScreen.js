@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Button, IconButton, FAB, Card, TextInput, ProgressBar } from 'react-native-paper';
@@ -113,6 +114,9 @@ export default function HomeScreen() {
     setRecipeDish(dish);
     setRecipeVisible(true);
   };
+
+  const APK_URL = 'https://cybee-hub.pages.dev/palengke-list.apk';
+  const openApk = () => Linking.openURL(APK_URL).catch(() => {});
 
   const handleCreateList = async () => {
     if (!newListName.trim()) return;
@@ -236,6 +240,12 @@ export default function HomeScreen() {
           onPress={() => navigation.navigate('Settings')}
         />
       </View>
+
+      <TouchableOpacity style={styles.apkBar} activeOpacity={0.85} onPress={openApk}>
+        <Text style={styles.apkBarIcon}>📱</Text>
+        <Text style={styles.apkBarText}>I-download ang Android App (APK · 1.6 MB)</Text>
+        <Text style={styles.apkBarArrow}>⬇</Text>
+      </TouchableOpacity>
 
       <FlatList
         data={lists}
@@ -626,6 +636,22 @@ const styles = StyleSheet.create({
   ulamLoading: {
     marginVertical: 12,
   },
+  apkBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 2,
+    backgroundColor: '#FFF8E1',
+    borderColor: '#F9A825',
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  apkBarIcon: { fontSize: 20, marginRight: 10 },
+  apkBarText: { flex: 1, fontSize: 13.5, fontWeight: '800', color: '#7A5200' },
+  apkBarArrow: { fontSize: 18, color: '#B8860B', fontWeight: '900' },
   aiBanner: {
     flexDirection: 'row',
     alignItems: 'center',
