@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAppTheme } from './src/theme';
 import { initApiKey } from './src/services/apiKey';
 import { checkForUpdates } from './src/services/autoUpdate';
+import { primeAffiliateTemplate } from './src/services/affiliate';
 import { BannerAd, TestIDs } from 'expo-ads-admob';
 import { COLORS } from './src/theme';
 
@@ -14,6 +15,8 @@ export default function App() {
     initApiKey();
     // Check for updates on startup
     checkForUpdates();
+    // I-prime ang Shopee affiliate template
+    primeAffiliateTemplate();
   }, []);
 
   const { theme, isDarkMode, userPreference, setThemePreference } = useAppTheme();

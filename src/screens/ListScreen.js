@@ -13,6 +13,7 @@ import { addToPantry, removeFromPantry, isInPantry } from '../services/pantry';
 import { AppTheme } from '../theme';
 import { addPresyoTrend } from '../services/presyoTrends';
 import priceDB from '../services/priceDB';
+import { buildShopeeLink } from '../services/affiliate';
 
 const COLORS = AppTheme.colors;
 
@@ -348,6 +349,16 @@ export default function ListScreen() {
             >
               {item.name}
             </Text>
+            <IconButton
+              icon="basket"
+              size={16}
+              iconColor="#EE4D2D"
+              onPress={async () => {
+                const url = await buildShopeeLink(item.name);
+                Linking.openURL(url).catch(() => {});
+              }}
+              accessibilityLabel={`Bumili ng ${item.name} sa Shopee`}
+            />
             <IconButton
               icon="trending-up"
               size={16}

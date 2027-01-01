@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initApiKey, saveApiKey, getApiKey, hasEnvKey } from '../services/apiKey';
 import { AppTheme, useAppTheme } from '../theme';
 import { checkForUpdateManual } from '../services/autoUpdate';
+import { getAffiliateTemplate, saveAffiliateTemplate, DEFAULT_TEMPLATE } from '../services/affiliate';
 
 const COLORS = AppTheme.light.colors; // Default to light for styles, actual theme applied at runtime
 
@@ -20,6 +21,10 @@ export default function SettingsScreen() {
   const [keyStatus, setKeyStatus] = useState('checking'); // checking | set | unset
   const [savingKey, setSavingKey] = useState(false);
 
+  const [affiliateInput, setAffiliateInput] = useState('');
+  const [affiliateStatus, setAffiliateStatus] = useState('checking'); // checking | active | default
+  const [savingAffiliate, setSavingAffiliate] = useState(false);
+
   useEffect(() => {
     (async () => {
       const [n, t] = await Promise.all([
@@ -28,6 +33,9 @@ export default function SettingsScreen() {
       ]);
       setNotifications(n === 'true');
       setTips(t === 'true');
+      const tpl = await getAffiliateTemplate();
+      setAffiliateInput(tpl === DEFAULT_TEMPLATE ? '' : tpl);
+      setAffiliateStatus(tpl === DEFAULT_TEMPLATE ? 'default' : 'active');
     })();
   }, []);
 
@@ -148,6 +156,75 @@ export default function SettingsScreen() {
               )}
             />
           </List.Section>
+        </Card>
+
+        {/* SHOPEE AFFILIATE */}
+        <Card style={styles.card}>
+          <Card.Content>
+            <Text style={styles.cardTitle}>🧺 Shopee Affiliate</Text>
+            <Text style={styles.cardDesc}>
+              I-paste ang affiliate link template mo mula sa{' '}
+              <Text style={{ color: COLORS.primary }} onPress={() => Linking.openURL('https://affiliate.shopee.ph/dashboard')}>
+                affiliate.shopee.ph
+              </Text>
+              {' '}— dapat may {'{keyword}'} placeholder. Hal:
+            </Text>
+            <Text style={styles.affiliateExample}>
+              https://shopee.ph/search?keyword={'{keyword}'}&amp;af_siteid=ID_MO
+            </Text>
+            <TextInput
+              mode="outlined"
+              label="Affiliate link template"
+              placeholder="https://shopee.ph/search?keyword={keyword}&..."
+              value={affiliateInput}
+              onChangeText={setAffiliateInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={styles.affiliateInput}
+              multiline
+            />
+            {affiliateStatus === 'active' && (
+              <Text style={styles.affiliateStatusActive}>✅ Naka-activate — kumikita ka sa bawat Shopee order!</Text>
+            )}
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Button
+                mode="contained"
+                icon="content-save"
+                loading={savingAffiliate}
+                onPress={async () => {
+                  setSavingAffiliate(true);
+                  const input = affiliateInput.trim();
+                  if (!input) {
+                    // I-reset sa default
+                    await saveAffiliateTemplate('');
+                    setAffiliateStatus('default');
+                    Alert.alert('Na-reset', 'Balik sa plain Shopee search (walang commission).');
+                  } else if (input.includes('{keyword}')) {
+                    await saveAffiliateTemplate(input);
+                    setAffiliateStatus('active');
+                    Alert.alert('Na-save!', 'Ang mga "Bumili sa Shopee" button ay gagamit na ng affiliate link mo. 💰');
+                  } else {
+                    Alert.alert('Kulang', 'Dapat may {keyword} sa link — iyon ang papalitan ng pangalan ng item.');
+                  }
+                  setSavingAffiliate(false);
+                }}
+                style={{ borderRadius: 12 }}
+              >
+                I-save
+              </Button>
+              <Button
+                mode="outlined"
+                onPress={async () => {
+                  setAffiliateInput('');
+                  await saveAffiliateTemplate('');
+                  setAffiliateStatus('default');
+                }}
+                style={{ borderRadius: 12 }}
+              >
+                I-reset
+              </Button>
+            </View>
+          </Card.Content>
         </Card>
 
         {/* BUDGET TIER */}
@@ -311,6 +388,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.onSecondaryContainer,
     lineHeight: 18,
+  },
+  affiliateExample: {
+    fontSize: 11.5,
+    color: COLORS.onSurfaceVariant,
+    backgroundColor: COLORS.surfaceVariant,
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginBottom: 10,
+    fontFamily: 'monospace',
+  },
+  affiliateInput: {
+    backgroundColor: COLORS.surface,
+    fontSize: 13,
+  },
+  affiliateStatusActive: {
+    fontSize: 12.5,
+    color: '#2E7D32',
+    fontWeight: '600',
+    marginTop: 6,
   },
   keyInput: {
     backgroundColor: COLORS.surface,

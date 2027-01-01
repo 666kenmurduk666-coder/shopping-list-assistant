@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { Button, IconButton, Checkbox } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
@@ -17,6 +18,7 @@ import { addToFavorites, isFavorite, removeFromFavorites } from '../services/fav
 import { generateListId, generateItemId } from '../utils/helpers';
 import { AppTheme } from '../theme';
 import { InterstitialAd, TestIDs } from 'expo-ads-admob';
+import { buildShopeeLink } from '../services/affiliate';
 
 const COLORS = AppTheme.colors;
 
@@ -193,7 +195,7 @@ export default function RecipeModal({ visible, dishName, onClose }) {
 
               {/* Ingredients */}
               <Text style={styles.sectionTitle}>🛒 Mga Sangkap</Text>
-              <Text style={styles.sectionHint}>I-tap ang kahon kung mayroon ka na nito</Text>
+              <Text style={styles.sectionHint}>I-tap ang kahon kung mayroon ka na nito • 🧺 = bumili sa Shopee</Text>
               {recipe.ingredients.map((ing, i) => (
                 <View key={i} style={styles.ingredientRow}>
                   <Checkbox
@@ -207,6 +209,16 @@ export default function RecipeModal({ visible, dishName, onClose }) {
                   >
                     {ing}
                   </Text>
+                  <IconButton
+                    icon="basket"
+                    size={18}
+                    iconColor="#EE4D2D"
+                    onPress={async () => {
+                      const url = await buildShopeeLink(ing);
+                      Linking.openURL(url).catch(() => {});
+                    }}
+                    accessibilityLabel={`Bumili ng ${ing} sa Shopee`}
+                  />
                 </View>
               ))}
 
@@ -226,6 +238,21 @@ export default function RecipeModal({ visible, dishName, onClose }) {
                   <Text style={styles.tipText}>💡 Tip: {recipe.tip}</Text>
                 </View>
               ) : null}
+
+              {/* Shopee affiliate button */}
+              <Button
+                mode="contained"
+                icon="basket"
+                onPress={async () => {
+                  const url = await buildShopeeLink(`${recipe.name} ingredients`);
+                  Linking.openURL(url).catch(() => {});
+                }}
+                style={styles.shopeeButton}
+                contentStyle={{ paddingVertical: 6 }}
+                labelStyle={{ color: '#FFFFFF', fontWeight: '700' }}
+              >
+                🧺 Bumili ng Sangkap sa Shopee
+              </Button>
 
               <Button
                 mode="contained"
@@ -398,5 +425,11 @@ const styles = StyleSheet.create({
   createButton: {
     marginTop: 14,
     borderRadius: 14,
+  },
+  shopeeButton: {
+    marginTop: 14,
+    marginBottom: 4,
+    borderRadius: 14,
+    backgroundColor: '#EE4D2D',
   },
 });
