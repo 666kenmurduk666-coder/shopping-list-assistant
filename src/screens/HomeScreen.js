@@ -239,6 +239,24 @@ export default function HomeScreen() {
           size={26}
           onPress={() => navigation.navigate('Settings')}
         />
+        <IconButton
+          icon="trending-up"
+          iconColor={COLORS.onPrimary}
+          size={26}
+          onPress={() => navigation.navigate('PresyoTrends')}
+        />
+        <IconButton
+          icon="calendar-week"
+          iconColor={COLORS.onPrimary}
+          size={26}
+          onPress={() => navigation.navigate('WeeklyPlanner')}
+        />
+        <IconButton
+          icon="star"
+          iconColor={COLORS.onPrimary}
+          size={26}
+          onPress={() => navigation.navigate('Favorites')}
+        />
       </View>
 
       <TouchableOpacity style={styles.apkBar} activeOpacity={0.85} onPress={openApk}>

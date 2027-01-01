@@ -13,6 +13,7 @@ import { findRecipe, RECIPE_META } from '../services/recipes';
 import { buildRecipeFromDish } from '../services/dishDatabase';
 import { getRecipeFromAI } from '../services/groq';
 import { addList } from '../services/storage';
+import { addToFavorites, isFavorite, removeFromFavorites } from '../services/favorites';
 import { generateListId, generateItemId } from '../utils/helpers';
 import { AppTheme } from '../theme';
 
@@ -24,6 +25,7 @@ export default function RecipeModal({ visible, dishName, onClose }) {
   const [loading, setLoading] = useState(false);
   const [checked, setChecked] = useState({});
   const [creating, setCreating] = useState(false);
+  const [isFav, setIsFav] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +57,16 @@ export default function RecipeModal({ visible, dishName, onClose }) {
       active = false;
     };
   }, [visible, dishName]);
+
+  // Load favorite status
+  useEffect(() => {
+    if (recipe) {
+      (async () => {
+        const fav = await isFavorite(recipe.name);
+        setIsFav(fav);
+      })();
+    }
+  }, [recipe]);
 
   // Default: lahat ng sangkap ay kasama (checked)
   useEffect(() => {
@@ -100,6 +112,17 @@ export default function RecipeModal({ visible, dishName, onClose }) {
     navigation.navigate('List', { listId: newList.id });
   };
 
+  const toggleFavorite = async () => {
+    if (!recipe) return;
+    if (isFav) {
+      await removeFromFavorites(recipe.name);
+      setIsFav(false);
+    } else {
+      await addToFavorites(recipe.name);
+      setIsFav(true);
+    }
+  };
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -109,7 +132,10 @@ export default function RecipeModal({ visible, dishName, onClose }) {
             <Text style={styles.title} numberOfLines={2}>
               {recipe?.emoji || '🍳'} {recipe ? recipe.name : dishName}
             </Text>
-            <IconButton icon="close" onPress={onClose} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <IconButton icon="star" size={24} iconColor={isFav ? COLORS.secondary : COLORS.outline} onPress={toggleFavorite} />
+              <IconButton icon="close" onPress={onClose} />
+            </View>
           </View>
 
           {recipe && !loading && (recipe.meta || RECIPE_META[recipe.id]) && (

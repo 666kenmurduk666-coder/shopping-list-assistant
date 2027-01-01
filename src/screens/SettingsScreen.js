@@ -4,14 +4,16 @@ import { List, IconButton, Switch as PaperSwitch, Button, Card, TextInput } from
 import { useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { initApiKey, saveApiKey, getApiKey, hasEnvKey } from '../services/apiKey';
-import { AppTheme } from '../theme';
+import { AppTheme, useAppTheme } from '../theme';
+import { checkForUpdateManual } from '../services/autoUpdate';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors; // Default to light for styles, actual theme applied at runtime
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
   const [notifications, setNotifications] = useState(true);
   const [tips, setTips] = useState(true);
+  const { theme, isDarkMode, userPreference, setThemePreference } = useAppTheme();
 
   const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -21,172 +23,96 @@ export default function SettingsScreen() {
   useEffect(() => {
     (async () => {
       const [n, t] = await Promise.all([
-        AsyncStorage.getItem('@settings_notif'),
-        AsyncStorage.getItem('@settings_tips'),
+        AsyncStorage.getItem('@sett_notifications'),
+        AsyncStorage.getItem('@sett_tips'),
       ]);
-      if (n !== null) setNotifications(n === '1');
-      if (t !== null) setTips(t === '1');
-
-      await initApiKey();
-      setKeyStatus(getApiKey() ? 'set' : 'unset');
+      setNotifications(n === 'true');
+      setTips(t === 'true');
     })();
   }, []);
 
-  const toggleNotif = async (v) => {
-    setNotifications(v);
-    await AsyncStorage.setItem('@settings_notif', v ? '1' : '0');
+  const toggleNotif = async (value) => {
+    setNotifications(value);
+    await AsyncStorage.setItem('@sett_notifications', value.toString());
   };
 
-  const toggleTips = async (v) => {
-    setTips(v);
-    await AsyncStorage.setItem('@settings_tips', v ? '1' : '0');
+  const toggleTips = async (value) => {
+    setTips(value);
+    await AsyncStorage.setItem('@sett_tips', value.toString());
   };
-
-  const handleSaveKey = async () => {
-    const raw = keyInput.trim();
-    // Awtomatikong kunin ang gsk_... token kahit buong linya o .env content ang na-paste
-    const match = raw.match(/gsk_[A-Za-z0-9_\-]+/);
-    const k = match ? match[0] : raw;
-
-    if (!raw) {
-      Alert.alert('Walang key', 'I-paste muna ang iyong Groq API key (nagsisimula sa gsk_).');
-      return;
-    }
-    if (!k.startsWith('gsk_')) {
-      Alert.alert('Mukhang mali ang key', 'Ang Groq key ay karaniwang nagsisimula sa "gsk_". Siguraduhin na nakopya nang buo.');
-      return;
-    }
-    setSavingKey(true);
-    await saveApiKey(k);
-    setSavingKey(false);
-    setKeyInput('');
-    setKeyStatus('set');
-    Alert.alert('✅ Na-save!', 'Ang Groq key ay naka-save sa device/browser mo lang. Gumagana na ang AI Chat at AI features!');
-  };
-
-  const handleClearKey = () => {
-    Alert.alert('Burahin ang key?', 'Matatanggal ang naka-save na Groq key sa device na ito.', [
-      { text: 'Hindi', style: 'cancel' },
-      {
-        text: 'Burahin',
-        style: 'destructive',
-        onPress: async () => {
-          await saveApiKey('');
-          setKeyStatus('unset');
-        },
-      },
-    ]);
-  };
-
-  const openGroq = () => Linking.openURL('https://console.groq.com/keys');
 
   return (
     <View style={styles.container}>
-      {/* Header */}
       <View style={styles.header}>
-        <IconButton icon="arrow-left" iconColor="#fff" onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>Mga Setting</Text>
-        <View style={{ width: 48 }} />
+        <Text style={styles.headerTitle}>Settings</Text>
+        <Button mode="text" onPress={() => navigation.goBack()} icon="arrow-left">
+          Isara
+        </Button>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {/* APK DOWNLOAD CARD */}
+      <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 100 }}>
+        {/* API KEY */}
         <Card style={styles.card}>
           <Card.Content>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontSize: 34, marginRight: 12 }}>📱</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: 'bold', color: COLORS.onSurface }}>
-                  Palengke List para sa Android
-                </Text>
-                <Text style={{ fontSize: 12.5, color: COLORS.onSurfaceVariant, marginTop: 2, lineHeight: 18 }}>
-                  I-download ang APK (1.6 MB). Awtomatikong updated sa latest na website.
-                </Text>
-              </View>
-            </View>
-            <Button
-              mode="contained"
-              icon="download"
-              onPress={() => Linking.openURL('https://cybee-hub.pages.dev/palengke-list.apk').catch(() => {})}
-              style={{ marginTop: 12, borderRadius: 12 }}
-              contentStyle={{ paddingVertical: 5 }}
-            >
-              I-download ang APK
-            </Button>
-          </Card.Content>
-        </Card>
-
-        {/* GROQ KEY CARD */}
-        <Card style={styles.card}>
-          <Card.Content>
-            <View style={styles.cardTitleRow}>
-              <Text style={styles.cardTitle}>🤖 Groq AI Key (Optional)</Text>
-              {keyStatus === 'set' && (
-                <View style={styles.statusPillOn}>
-                  <Text style={styles.statusPillTextOn}>● Active</Text>
-                </View>
-              )}
-              {keyStatus === 'unset' && (
-                <View style={styles.statusPillOff}>
-                  <Text style={styles.statusPillTextOff}>○ Wala pa</Text>
-                </View>
-              )}
-            </View>
-
+            <Text style={styles.cardTitle}>Groq API Key</Text>
             <Text style={styles.cardDesc}>
-              Ilagay ang sarili mong libreng Groq key para gumana ang AI Chat, AI recipes, at
-              weekly menu. Ang key ay naka-save lang sa device/browser mo — hindi ito dumadaan sa
-              kahit anong server namin.
+              Opsiyonal: maglagay ng Groq key para sa tunay na AI suhestiyon
             </Text>
-
-            {hasEnvKey() && (
-              <View style={styles.envNote}>
-                <Text style={styles.envNoteText}>
-                  💻 May key mula sa .env (development mode) — gagamitin iyon kung wala kang
-                  i-save dito.
-                </Text>
-              </View>
-            )}
-
             <TextInput
               mode="outlined"
-              label="Groq API Key (gsk_...)"
+              dense
+              placeholder="sk-..."
+              placeholderTextColor={COLORS.onSurfaceVariant}
               value={keyInput}
               onChangeText={setKeyInput}
-              secureTextEntry={!showKey}
               autoCapitalize="none"
-              autoCorrect={false}
-              placeholder="gsk_..."
+              secureTextEntry={!showKey}
               style={styles.keyInput}
-              right={
-                <TextInput.Icon
-                  icon={showKey ? 'eye-off' : 'eye'}
-                  onPress={() => setShowKey((s) => !s)}
-                />
-              }
+              left={<TextInput.Icon icon="key" />}
             />
-
             <View style={styles.keyActions}>
+              <IconButton
+                icon={showKey ? 'eye-off' : 'eye'}
+                size={24}
+                iconColor={COLORS.onSurfaceVariant}
+                onPress={() => setShowKey(!showKey)}
+              />
               <Button
                 mode="contained"
-                icon="content-save"
-                onPress={handleSaveKey}
-                loading={savingKey}
-                disabled={savingKey}
+                onPress={async () => {
+                  setSavingKey(true);
+                  try {
+                    await saveApiKey(keyInput.trim());
+                    setKeyStatus('set');
+                    setKeyInput('');
+                  } catch (e) {
+                    Alert.alert('Error', 'Hindi ma-save ang key');
+                  } finally {
+                    setSavingKey(false);
+                  }
+                }}
+                disabled={savingKey || !keyInput.trim()}
                 style={styles.saveKeyButton}
+                contentStyle={{ paddingVertical: 6 }}
               >
-                I-save ang Key
+                {savingKey ? 'Saving...' : 'Save'}
               </Button>
-              {keyStatus === 'set' && (
-                <Button mode="outlined" icon="delete-outline" onPress={handleClearKey}>
-                  Burahin
-                </Button>
-              )}
             </View>
-
-            <Button mode="text" icon="open-in-new" onPress={openGroq} style={{ marginTop: 4 }}>
-              Kumuha ng libreng key sa console.groq.com
-            </Button>
+            {keyStatus === 'set' && (
+              <View style={styles.statusPillOn}>
+                <Text style={styles.statusPillTextOn}>Naka-set</Text>
+              </View>
+            )}
+            {keyStatus === 'unset' && (
+              <View style={styles.statusPillOff}>
+                <Text style={styles.statusPillTextOff}>Hindi naka-set</Text>
+              </View>
+            )}
+            <View style={styles.envNote}>
+              <Text style={styles.envNoteText}>
+                💡 Tip: maglagay ng GROQ_API_KEY sa .env para sa local dev
+              </Text>
+            </View>
           </Card.Content>
         </Card>
 
@@ -207,7 +133,54 @@ export default function SettingsScreen() {
               left={() => <List.Icon icon="food-outline" color={COLORS.primary} />}
               right={() => <PaperSwitch value={tips} onValueChange={toggleTips} color={COLORS.primary} />}
             />
+            <List.Item
+              title="Dark Mode"
+              description="Gamitin ang madilim na theme para sa mas mababang strain sa mata"
+              left={() => <List.Icon icon="weather-night" color={COLORS.primary} />}
+              right={() => (
+                <PaperSwitch
+                  value={isDarkMode}
+                  onValueChange={(value) =>
+                    setThemePreference(value ? 'dark' : 'light')
+                  }
+                  color={COLORS.primary}
+                />
+              )}
+            />
           </List.Section>
+        </Card>
+
+        {/* BUDGET TIER */}
+        <Card style={styles.card}>
+          <Card.Content>
+            <Text style={styles.cardTitle}>Budget Tier</Text>
+            <Text style={styles.cardDesc}>
+              Pagpili ng budget tier para sa pag-estimate ng presyo ng mga item
+            </Text>
+            <View style={{ marginVertical: 12 }}>
+              <Button
+                mode="text"
+                onPress={() => setBudgetTier(BUDGET_TIERS.BUDGET)}
+                style={{ opacity: budgetTier === BUDGET_TIERS.BUDGET ? 1 : 0.6 }}
+              >
+                Ipinupuri (20% baba)
+              </Button>
+              <Button
+                mode="text"
+                onPress={() => setBudgetTier(BUDGET_TIERS.MID_RANGE)}
+                style={{ opacity: budgetTier === BUDGET_TIERS.MID_RANGE ? 1 : 0.6 }}
+              >
+                Karaniwan (Standard)
+              </Button>
+              <Button
+                mode="text"
+                onPress={() => setBudgetTier(BUDGET_TIERS.PREMIUM)}
+                style={{ opacity: budgetTier === BUDGET_TIERS.PREMIUM ? 1 : 0.6 }}
+              >
+                Premium (30% taas)
+              </Button>
+            </View>
+          </Card.Content>
         </Card>
 
         {/* ABOUT */}
@@ -221,6 +194,22 @@ export default function SettingsScreen() {
             title="Gawa para sa mga Pilipino 🇵🇭"
             description="Mula sa palengke, para sa pamilyang Pilipino"
             left={() => <List.Icon icon="heart-outline" color={COLORS.error} />}
+          />
+          <List.Item
+            title="Auto-Update"
+            description="I-check kung may bagong bersyon ng app"
+            left={() => <List.Icon icon="refresh" color={COLORS.primary} />}
+            right={() => (
+              <Button
+                mode="text"
+                onPress={async () => {
+                  await checkForUpdateManual();
+                }}
+                icon="refresh"
+              >
+                I-check
+              </Button>
+            )}
           />
         </Card>
 
