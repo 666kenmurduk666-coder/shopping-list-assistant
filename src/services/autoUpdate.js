@@ -2,7 +2,7 @@ import { Updates } from 'expo-updates';
 import { Alert, Platform, Linking } from 'react-native';
 import { AppTheme } from '../theme';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 // Check for updates on app start
 export const checkForUpdates = async () => {

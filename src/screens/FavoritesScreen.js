@@ -14,7 +14,7 @@ import { findRecipe, buildRecipeFromDish } from '../services/recipes';
 import { getRecipeFromAI } from '../services/groq';
 import { AppTheme } from '../theme';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 export default function FavoritesScreen() {
   const navigation = useNavigation();

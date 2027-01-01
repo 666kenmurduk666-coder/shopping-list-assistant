@@ -17,7 +17,7 @@ import { generateListId, generateItemId } from '../utils/helpers';
 import { AppTheme } from '../theme';
 import RecipeModal from '../components/RecipeModal';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 const DAYS = ['Lunes', 'Martes', 'Miyerkules', 'Huwebes', 'Biyernes', 'Sabado', 'Linggo'];
 
 export default function WeeklyPlannerScreen() {

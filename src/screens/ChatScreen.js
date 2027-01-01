@@ -18,7 +18,7 @@ import { getLists } from '../services/storage';
 import { initApiKey, getApiKey } from '../services/apiKey';
 import { AppTheme } from '../theme';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 const QUICK_PROMPTS = [
   '💰 Anong ulam sa ₱200 para sa 4 na tao?',
@@ -413,3 +413,4 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
 });
+

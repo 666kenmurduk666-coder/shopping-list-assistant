@@ -15,7 +15,7 @@ import { addPresyoTrend } from '../services/presyoTrends';
 import priceDB from '../services/priceDB';
 import { buildShopeeLink } from '../services/affiliate';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 export default function ListScreen() {
   const route = useRoute();

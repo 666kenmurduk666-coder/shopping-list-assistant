@@ -21,7 +21,7 @@ import { AppTheme } from '../theme';
 import { InterstitialAd, TestIDs } from 'expo-ads-admob';
 import { buildShopeeLink } from '../services/affiliate';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 export default function RecipeModal({ visible, dishName, onClose }) {
   const navigation = useNavigation();

@@ -13,7 +13,7 @@ import { getPresyoTrends, getTrendDirection, addPresyoTrend } from '../services/
 import { priceDB } from '../services/priceDB';
 import { AppTheme } from '../theme';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 export default function PresyoTrendsScreen() {
   const navigation = useNavigation();

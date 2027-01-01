@@ -22,7 +22,7 @@ import { generateItemId } from '../utils/helpers';
 import RecipeModal from '../components/RecipeModal';
 import { AppTheme } from '../theme';
 
-const COLORS = AppTheme.colors;
+const COLORS = AppTheme.light.colors;
 
 export default function HomeScreen() {
   const navigation = useNavigation();
