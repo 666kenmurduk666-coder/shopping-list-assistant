@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ActivityIndicator, Modal } from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, Modal, Swipeable } from 'react-native';
 import { Button, IconButton, Checkbox, TextInput, ProgressBar, Chip } from 'react-native-paper';
 import { useRoute, useNavigation } from '@react-navigation/native';
+import { Share } from 'react-native';
 import { getLists, updateList } from '../services/storage';
 import { callGroqAI, isGroqAvailable } from '../services/groq';
 import { generateItemId } from '../utils/helpers';
+import { shareListAsText, downloadListAsTxt } from '../services/sharing';
+import { scanBarcode, voiceToText, photoToItem } from '../services/scan';
+import { estimateBudget, BUDGET_TIERS } from '../services/budget';
+import { addToPantry, removeFromPantry, isInPantry } from '../services/pantry';
 import { AppTheme } from '../theme';
+import { addPresyoTrend } from '../services/presyoTrends';
+import priceDB from '../services/priceDB';
 
 const COLORS = AppTheme.colors;
 
@@ -22,10 +29,18 @@ export default function ListScreen() {
   const [aiLoading, setAILoading] = useState(false);
   const [aiModalVisible, setAiModalVisible] = useState(false);
   const [aiIsFallback, setAiIsFallback] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [scanLoading, setScanLoading] = useState(false);
+  const [voiceLoading, setVoiceLoading] = useState(false);
+  const [photoLoading, setPhotoLoading] = useState(false);
+  const [budgetTier, setBudgetTier] = useState(BUDGET_TIERS.MID_RANGE);
+  const [pantryItems, setPantryItems] = useState([]);
+  const [pantryLoading, setPantryLoading] = useState(true);
 
   useEffect(() => {
     if (listId) {
       loadList();
+      loadPantry();
     }
   }, [listId]);
 
@@ -44,16 +59,40 @@ export default function ListScreen() {
     await updateList(listId, { items: updatedItems });
   };
 
+  const loadPantry = async () => {
+    setPantryLoading(true);
+    try {
+      const pantry = await getPantry();
+      setPantryItems(pantry);
+    } catch (error) {
+      console.error('Error loading pantry:', error);
+    } finally {
+      setPantryLoading(false);
+    }
+  };
+
   const handleAddItem = async () => {
     if (!newItem.trim()) return;
+    const itemName = newItem.trim();
     const newItemObj = {
       id: generateItemId(),
-      name: newItem.trim(),
+      name: itemName,
       checked: false,
       created_at: new Date().toISOString(),
     };
     setNewItem('');
     await saveItems([...items, newItemObj]);
+    
+    // Track presyo trend if price is available in priceDB
+    const price = priceDB[itemName.toLowerCase()];
+    if (price) {
+      await addPresyoTrend({
+        itemName,
+        price,
+        date: new Date().toISOString(),
+        source: 'palengke_list'
+      });
+    }
   };
 
   const handleToggleItem = async (itemId) => {
@@ -78,6 +117,17 @@ export default function ListScreen() {
   const handleAddSuggestion = async (suggestion) => {
     if (items.some(i => i.name.toLowerCase() === suggestion.toLowerCase())) return;
     await saveItems([...items, makeItem(suggestion)]);
+    
+    // Track presyo trend if price is available in priceDB
+    const price = priceDB[suggestion.toLowerCase()];
+    if (price) {
+      await addPresyoTrend({
+        itemName: suggestion,
+        price,
+        date: new Date().toISOString(),
+        source: 'palengke_list'
+      });
+    }
   };
 
   const handleAddAllSuggestions = async () => {
@@ -87,6 +137,39 @@ export default function ListScreen() {
     setAiModalVisible(false);
     if (newItems.length === 0) return;
     await saveItems([...items, ...newItems]);
+    
+    // Track presyo trends for new items
+    newItems.forEach(async (item) => {
+      const price = priceDB[item.name.toLowerCase()];
+      if (price) {
+        await addPresyoTrend({
+          itemName: item.name,
+          price,
+          date: new Date().toISOString(),
+          source: 'palengke_list'
+        });
+      }
+    });
+  };
+
+  const handleShareList = async () => {
+    if (list) {
+      try {
+        await shareListAsText(list);
+      } catch (error) {
+        console.error('Share error:', error);
+      }
+    }
+  };
+
+  const handleDownloadList = async () => {
+    if (list) {
+      try {
+        await downloadListAsTxt(list);
+      } catch (error) {
+        console.error('Download error:', error);
+      }
+    }
   };
 
   const handleAiSuggestions = async () => {
@@ -109,31 +192,179 @@ export default function ListScreen() {
     }
   };
 
+  const handleScanBarcode = async () => {
+    if (scanLoading) return;
+    setScanLoading(true);
+    try {
+      const barcode = await scanBarcode();
+      if (barcode) {
+        // Try to match barcode to item name (simple approach)
+        const itemName = barcode.length > 3 ? barcode : `Barcode: ${barcode}`;
+        if (items.some(i => i.name.toLowerCase() === itemName.toLowerCase())) {
+          // Item already exists
+          return;
+        }
+        await saveItems([...items, makeItem(itemName)]);
+        
+        // Track presyo trend if price is available in priceDB
+        const price = priceDB[itemName.toLowerCase()];
+        if (price) {
+          await addPresyoTrend({
+            itemName,
+            price,
+            date: new Date().toISOString(),
+            source: 'palengke_list'
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Barcode scan error:', error);
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  const handleVoiceToText = async () => {
+    if (voiceLoading) return;
+    setVoiceLoading(true);
+    try {
+      const text = await voiceToText();
+      if (text) {
+        if (items.some(i => i.name.toLowerCase() === text.toLowerCase())) {
+          // Item already exists
+          return;
+        }
+        await saveItems([...items, makeItem(text)]);
+        
+        // Track presyo trend if price is available in priceDB
+        const price = priceDB[text.toLowerCase()];
+        if (price) {
+          await addPresyoTrend({
+            itemName: text,
+            price,
+            date: new Date().toISOString(),
+            source: 'palengke_list'
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Voice to text error:', error);
+    } finally {
+      setVoiceLoading(false);
+    }
+  };
+
+  const handlePhotoToItem = async () => {
+    if (photoLoading) return;
+    setPhotoLoading(true);
+    try {
+      // In a real app, we'd open camera and take photo
+      // For now, we'll simulate or use Groq vision if available
+      const itemName = await photoToItem('');
+      if (itemName) {
+        if (items.some(i => i.name.toLowerCase() === itemName.toLowerCase())) {
+          // Item already exists
+          return;
+        }
+        await saveItems([...items, makeItem(itemName)]);
+        
+        // Track presyo trend if price is available in priceDB
+        const price = priceDB[itemName.toLowerCase()];
+        if (price) {
+          await addPresyoTrend({
+            itemName,
+            price,
+            date: new Date().toISOString(),
+            source: 'palengke_list'
+          });
+        }
+      }
+    } catch (error) {
+      console.error('Photo to item error:', error);
+    } finally {
+      setPhotoLoading(false);
+    }
+  };
+
+  const handlePantryToggle = async (itemId) => {
+    const item = items.find(i => i.id === itemId);
+    if (!item) return;
+
+    try {
+      const isInPantryNow = await isInPantry(item.name);
+      if (isInPantryNow) {
+        await removeFromPantry(item.name);
+      } else {
+        await addToPantry(item.name);
+      }
+      // Refresh pantry items
+      await loadPantry();
+    } catch (error) {
+      console.error('Error toggling pantry:', error);
+    }
+  };
+
   const checkedCount = items.filter(i => i.checked).length;
   const progress = items.length ? checkedCount / items.length : 0;
   const allDone = items.length > 0 && checkedCount === items.length;
 
-  const renderItem = ({ item }) => (
-    <View style={[styles.itemRow, item.checked && styles.itemRowChecked]}>
-      <Checkbox
-        status={item.checked ? 'checked' : 'unchecked'}
-        onPress={() => handleToggleItem(item.id)}
-        color={COLORS.primary}
-      />
-      <Text
-        style={[styles.itemName, item.checked && styles.itemNameChecked]}
-        onPress={() => handleToggleItem(item.id)}
+  // Filter items based on search query
+  const filteredItems = searchQuery
+    ? items.filter(item =>
+        item.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+    : items;
+
+  const renderItem = ({ item }) => {
+    // For swipeable items, we need to check if we're in pantry mode
+    return (
+      <Swipeable
+        rightActions={[
+          {
+            text: pantryItems.includes(item.name) ? 'Remove from Pantry' : 'Add to Pantry',
+            backgroundColor: pantryItems.includes(item.name) ? COLORS.error : COLORS.secondary,
+            onPress: () => handlePantryToggle(item.id),
+          },
+          {
+            text: 'Delete',
+            backgroundColor: COLORS.error,
+            onPress: () => handleDeleteItem(item.id),
+          },
+        ]}
+        friction={2}
+        leftThreshold={30}
+        rightThreshold={150}
       >
-        {item.name}
-      </Text>
-      <IconButton
-        icon="trash-can-outline"
-        size={19}
-        iconColor={item.checked ? COLORS.outline : COLORS.error}
-        onPress={() => handleDeleteItem(item.id)}
-      />
-    </View>
-  );
+        <View style={[styles.itemRow, item.checked && styles.itemRowChecked]}>
+          <Checkbox
+            status={item.checked ? 'checked' : 'unchecked'}
+            onPress={() => handleToggleItem(item.id)}
+            color={COLORS.primary}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Text
+              style={[styles.itemName, item.checked && styles.itemNameChecked]}
+              onPress={() => handleToggleItem(item.id)}
+            >
+              {item.name}
+            </Text>
+            <IconButton
+              icon="trending-up"
+              size={16}
+              iconColor={COLORS.secondary}
+              onPress={() => navigation.navigate('PresyoTrends')}
+            />
+          </View>
+          <IconButton
+            icon="trash-can-outline"
+            size={19}
+            iconColor={item.checked ? COLORS.outline : COLORS.error}
+            onPress={() => handleDeleteItem(item.id)}
+          />
+        </View>
+      </Swipeable>
+    );
+  };
 
   const renderSuggestion = ({ item }) => {
     const alreadyAdded = items.some(i => i.name.toLowerCase() === item.toLowerCase());
@@ -160,6 +391,11 @@ export default function ListScreen() {
             {list ? list.name : 'Listahan'}
           </Text>
           <IconButton icon="cog" iconColor="rgba(255,255,255,0.9)" onPress={() => navigation.navigate('Settings')} />
+          <IconButton icon="share" iconColor="rgba(255,255,255,0.9)" onPress={handleShareList} />
+          <IconButton icon="download" iconColor="rgba(255,255,255,0.9)" onPress={handleDownloadList} />
+          <IconButton icon="barcode-scan" iconColor="rgba(255,255,255,0.9)" onPress={handleScanBarcode} />
+          <IconButton icon="microphone" iconColor="rgba(255,255,255,0.9)" onPress={handleVoiceToText} />
+          <IconButton icon="camera" iconColor="rgba(255,255,255,0.9)" onPress={handlePhotoToItem} />
         </View>
         {list?.occasion ? (
           <Chip style={styles.occasionChip} textStyle={styles.occasionChipText}>
@@ -204,21 +440,49 @@ export default function ListScreen() {
             Kulang ba? Hingi ng AI suhestiyon
           </Button>
 
-          {/* Items */}
-          {items.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyEmoji}>📝</Text>
-              <Text style={styles.emptyText}>Wala pang item!</Text>
-              <Text style={styles.emptySub}>Magdagdag sa baba o hingi ng AI suhestiyon</Text>
+          {/* Budget Badge */}
+          {items.length > 0 && (
+            <View style={styles.budgetBadge}>
+              <Text style={styles.budgetBadgeText}>
+                ₱{estimateBudget(items, budgetTier).total.toFixed(2)}
+              </Text>
+              <Text style={styles.budgetTierText}>
+                {budgetTier === BUDGET_TIERS.BUDGET ? 'Ipinupuri' : budgetTier === BUDGET_TIERS.MID_RANGE ? 'Karaniwan' : 'Premium'}
+              </Text>
             </View>
-          ) : (
-            <FlatList
-              data={items}
-              keyExtractor={(item) => item.id}
-              renderItem={renderItem}
-              contentContainerStyle={styles.list}
-            />
           )}
+
+          {/* Search Bar */}
+           <View style={styles.searchContainer}>
+             <TextInput
+               mode="outlined"
+               dense
+               placeholder="Hanapin item..."
+               placeholderTextColor={COLORS.onSurfaceVariant}
+               value={searchQuery}
+               onChangeText={setSearchQuery}
+               autoCapitalize="words"
+               style={styles.searchInput}
+               left={<TextInput.Icon icon="magnify" />}
+               onBlur={() => setSearchQuery('')}
+             />
+           </View>
+
+           {/* Filtered Items */}
+           {filteredItems.length === 0 ? (
+             <View style={styles.empty}>
+               <Text style={styles.emptyEmoji}>📝</Text>
+               <Text style={styles.emptyText}>{searchQuery ? 'Wala pang nahanap' : 'Wala pang item!'}</Text>
+               <Text style={styles.emptySub}>Magdagdag sa baba o hingi ng AI suhestiyon</Text>
+             </View>
+           ) : (
+             <FlatList
+               data={filteredItems}
+               keyExtractor={(item) => item.id}
+               renderItem={renderItem}
+               contentContainerStyle={styles.list}
+             />
+           )}
         </>
       )}
 
@@ -442,6 +706,33 @@ const styles = StyleSheet.create({
   },
   addButtonContent: {
     paddingVertical: 4,
+  },
+  searchContainer: {
+    margin: 16,
+    marginBottom: 8,
+  },
+  searchInput: {
+    backgroundColor: COLORS.surface,
+  },
+  budgetBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    margin: 12,
+    backgroundColor: COLORS.secondaryContainer,
+    padding: 8,
+    borderRadius: 12,
+    elevation: 2,
+  },
+  budgetBadgeText: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: COLORS.onSecondaryContainer,
+  },
+  budgetTierText: {
+    fontSize: 12,
+    color: COLORS.onSecondaryContainer,
+    marginLeft: 4,
   },
   modalContainer: {
     flex: 1,
