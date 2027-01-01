@@ -52,6 +52,26 @@ export default function HomeScreen() {
     AsyncStorage.getItem('@palengke_welcome_v1').then((v) => {
       if (!v) setShowWelcome(true);
     });
+
+  sponsorBanner: {
+    backgroundColor: '#FFF3E0',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  sponsorText: {
+    fontWeight: 'bold',
+    fontSize: 14,
+    color: '#E65100',
+  },
+  sponsorTextSmall: {
+    fontSize: 12,
+    color: '#BF360C',
+    marginTop: 4,
+  },
+});
   }, []);
 
   const dismissWelcome = async () => {
@@ -265,6 +285,15 @@ export default function HomeScreen() {
         <Text style={styles.apkBarArrow}>⬇</Text>
       </TouchableOpacity>
 
+      
+      {/* Sponsor Banner */}
+      <View style={styles.sponsorBanner}>
+        <Text style={styles.sponsorText}>Sponsored by: Your Brand Here</Text>
+        <Text style={styles.sponsorTextSmall} onPress={() => Linking.openURL('https://cybee-hub.pages.dev/apps')}>
+          👉 Click para sa promo
+        </Text>
+      </View>
+      
       <FlatList
         data={lists}
         keyExtractor={(item) => item.id}
@@ -651,7 +680,7 @@ const styles = StyleSheet.create({
   shuffleButton: {
     borderColor: COLORS.primary,
   },
-  ulamLoading: {
+  uamLoading: {
     marginVertical: 12,
   },
   apkBar: {

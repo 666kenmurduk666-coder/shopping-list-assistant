@@ -16,6 +16,7 @@ import { addList } from '../services/storage';
 import { addToFavorites, isFavorite, removeFromFavorites } from '../services/favorites';
 import { generateListId, generateItemId } from '../utils/helpers';
 import { AppTheme } from '../theme';
+import { InterstitialAd, TestIDs } from 'expo-ads-admob';
 
 const COLORS = AppTheme.colors;
 
@@ -26,6 +27,9 @@ export default function RecipeModal({ visible, dishName, onClose }) {
   const [checked, setChecked] = useState({});
   const [creating, setCreating] = useState(false);
   const [isFav, setIsFav] = useState(false);
+
+  const [adReady, setAdReady] = useState(false);
+  const [adLoading, setAdLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +55,16 @@ export default function RecipeModal({ visible, dishName, onClose }) {
         setLoading(false);
       }
     };
+
+    // Show interstitial ad before loading recipe (if not already loaded)
+    if (visible && dishName && !adLoading) {
+      setAdLoading(true);
+      const interstitial = new InterstitialAd(TestIDs.INTERSTITIAL);
+      await interstitial.loadAsync();
+      await interstitial.showAsync();
+      interstitial.disposeAsync();
+      setAdLoading(false);
+    }
 
     load();
     return () => {
