@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -6,8 +7,20 @@ import { useAppTheme } from './src/theme';
 import { initApiKey } from './src/services/apiKey';
 import { checkForUpdates } from './src/services/autoUpdate';
 import { primeAffiliateTemplate } from './src/services/affiliate';
-import { BannerAd, TestIDs } from 'expo-ads-admob';
-import { COLORS } from './src/theme';
+import MainStack from './src/navigation/MainStack';
+
+// AdMob — native (Android/iOS) lang. Sa web, hindi i-import para hindi mag-crash.
+let BannerAd = null;
+let AdTestIDs = {};
+if (Platform.OS !== 'web') {
+  try {
+    const admob = require('expo-ads-admob');
+    BannerAd = admob.BannerAd;
+    AdTestIDs = admob.TestIDs;
+  } catch (e) {
+    // Walang AdMob — tuloy lang ang app
+  }
+}
 
 export default function App() {
   useEffect(() => {
@@ -19,26 +32,21 @@ export default function App() {
     primeAffiliateTemplate();
   }, []);
 
-  const { theme, isDarkMode, userPreference, setThemePreference } = useAppTheme();
+  const { theme } = useAppTheme();
 
   return (
     <PaperProvider theme={theme}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <NavigationContainer>
           <MainStack />
-          <BannerAd
-            testId={TestIDs.BANNER}
-            style={{ height: 50, width: '100%' }}
-            onAdViewDidAppear={() => console.log('AdMob banner showed')}
-            onAdFailedToLoad={e => console.warn('AdMob banner failed:', e)}
-          />
-          {/* Sponsor Banner */}
-          <View style={{ marginTop: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#FFF3E0', borderRadius: 12, alignItems: 'center' }}>
-            <Text style={{ fontWeight: 'bold', fontSize: 14, color: '#E65100' }}>Sponsored by: Your Brand Here</Text>
-            <Text style={{ fontSize: 12, color: '#BF360C', marginTop: 4 }} onPress={() => Linking.openURL('https://cybee-hub.pages.dev/apps')}>
-              👉 Click para sa promo
-            </Text>
-          </View>
+          {BannerAd && (
+            <BannerAd
+              testId={AdTestIDs.BANNER}
+              style={{ height: 50, width: '100%' }}
+              onAdViewDidAppear={() => console.log('AdMob banner showed')}
+              onAdFailedToLoad={(e) => console.warn('AdMob banner failed:', e)}
+            />
+          )}
         </NavigationContainer>
       </GestureHandlerRootView>
     </PaperProvider>

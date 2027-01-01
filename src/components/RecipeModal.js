@@ -7,6 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Linking,
+  Platform,
 } from 'react-native';
 import { Button, IconButton, Checkbox } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
@@ -42,6 +43,20 @@ export default function RecipeModal({ visible, dishName, onClose }) {
       setChecked({});
       setLoading(true);
 
+      // Interstitial ad — native lang (hindi supported sa web), hindi hahadlang sa recipe
+      if (Platform.OS !== 'web' && !adLoading) {
+        setAdLoading(true);
+        try {
+          const interstitial = new InterstitialAd(TestIDs.INTERSTITIAL);
+          await interstitial.loadAsync();
+          await interstitial.showAsync();
+          await interstitial.disposeAsync();
+        } catch (e) {
+          // Kapag nag-fail ang ad, tuloy pa rin ang recipe
+        }
+        setAdLoading(false);
+      }
+
       const local = findRecipe(dishName) || buildRecipeFromDish(dishName);
       if (local) {
         if (active) {
@@ -57,16 +72,6 @@ export default function RecipeModal({ visible, dishName, onClose }) {
         setLoading(false);
       }
     };
-
-    // Show interstitial ad before loading recipe (if not already loaded)
-    if (visible && dishName && !adLoading) {
-      setAdLoading(true);
-      const interstitial = new InterstitialAd(TestIDs.INTERSTITIAL);
-      await interstitial.loadAsync();
-      await interstitial.showAsync();
-      interstitial.disposeAsync();
-      setAdLoading(false);
-    }
 
     load();
     return () => {

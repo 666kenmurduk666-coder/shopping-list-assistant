@@ -52,26 +52,6 @@ export default function HomeScreen() {
     AsyncStorage.getItem('@palengke_welcome_v1').then((v) => {
       if (!v) setShowWelcome(true);
     });
-
-  sponsorBanner: {
-    backgroundColor: '#FFF3E0',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    marginTop: 12,
-    alignItems: 'center',
-  },
-  sponsorText: {
-    fontWeight: 'bold',
-    fontSize: 14,
-    color: '#E65100',
-  },
-  sponsorTextSmall: {
-    fontSize: 12,
-    color: '#BF360C',
-    marginTop: 4,
-  },
-});
   }, []);
 
   const dismissWelcome = async () => {
@@ -920,5 +900,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: COLORS.onSurface,
+  },
+  sponsorBanner: {
+    backgroundColor: '#FFF3E0',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    marginTop: 12,
+    marginHorizontal: 16,
+    alignItems: 'center',
+  },
+  sponsorText: {
+    fontWeight: 'bold',
+    fontSize: 14,
+    color: '#E65100',
+  },
+  sponsorTextSmall: {
+    fontSize: 12,
+    color: '#BF360C',
+    marginTop: 4,
   },
 });
